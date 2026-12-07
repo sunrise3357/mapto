@@ -26,19 +26,28 @@ import java.util.List;
 public class WatchService extends Service implements LocationListener {
 
     static volatile boolean running;
+    private static WatchService instance;
 
-    private static final String CH_WATCH = "watch", CH_FIRE = "fire";
+    private static final String CH_WATCH = "watch2", CH_FIRE = "fire";
     private static final int NID_WATCH = 1, NID_FIRE = 2;
     private static final String ACT_STOP_TODAY = "stop_today", ACT_TEST = "test";
     private static final long FIRE_ARM_MS = 10 * 60_000; // 화면이 잠겨 있어도 풀면 바로 누르도록 10분
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private LocationManager lm;
-    private long lastDistLog;
+    private long lastDistLog, startedAt;
+    private Store.Rule pendingRule; // 도착해서 길안내를 연 규칙 (안내 시작을 기다리는 중)
+    private boolean testing;
+
+    /** 길안내를 열었는데 시간 안에 안내가 시작되지 않으면: 눌러서 여는 알림을 남기고 끝낸다. */
+    private final Runnable fireTimeout = () -> {
+        if (pendingRule != null) notifyFired(pendingRule);
+        finish("안내시작 대기 시간 초과");
+    };
 
     private final Runnable minuteCheck = new Runnable() {
         @Override public void run() {
-            if (Scheduler.activeNow(WatchService.this).isEmpty()) { finish("시간대 끝"); return; }
+            if (pendingRule == null && Scheduler.activeNow(WatchService.this).isEmpty()) { finish("시간대 끝"); return; }
             h.postDelayed(this, 60_000);
         }
     };
@@ -56,17 +65,45 @@ public class WatchService extends Service implements LocationListener {
         c.startForegroundService(new Intent(c, WatchService.class).setAction(ACT_TEST).putExtra("rule", ruleId));
     }
 
+    /** 네이버지도 안내가 시작됨: 오늘 감시를 끝내고 지도도우미 알림을 모두 지운다. */
+    static void guidanceStarted(Context c, String why) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.cancel(NID_FIRE);
+        WatchService s = instance;
+        if (s == null || !running) return;
+        String today = Store.today();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (Store.Rule r : Scheduler.activeNow(s)) ids.add(r.id);
+        if (!ids.isEmpty()) {
+            List<Store.Rule> all = Store.rules(s);
+            for (Store.Rule r : all) if (ids.contains(r.id)) r.firedDate = today;
+            Store.saveRules(s, all);
+        }
+        s.finish("안내 시작됨 (" + why + ")");
+        nm.cancel(NID_FIRE);
+    }
+
+    /** 감시 알림을 밀어서 지웠을 때 다시 띄운다. */
+    static void repost() {
+        WatchService s = instance;
+        if (s == null || !running) return;
+        s.getSystemService(NotificationManager.class).notify(NID_WATCH, s.watchNotification());
+    }
+
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         channels();
         String act = intent == null ? null : intent.getAction();
+        instance = this;
+        if (!running) startedAt = System.currentTimeMillis();
+        if (ACT_TEST.equals(act)) testing = true;
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                startForeground(NID_WATCH, watchNotification(act), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+                startForeground(NID_WATCH, watchNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             } else {
-                startForeground(NID_WATCH, watchNotification(act));
+                startForeground(NID_WATCH, watchNotification());
             }
         } catch (Exception e) {
             Store.log(this, "위치 감시 시작 실패(권한?): " + e.getClass().getSimpleName());
@@ -91,11 +128,12 @@ public class WatchService extends Service implements LocationListener {
             Store.log(this, "시험: 15초 뒤 실행");
             h.postDelayed(() -> {
                 for (Store.Rule r : Store.rules(this)) if (r.id.equals(id)) { fire(r, true); break; }
-                if (Scheduler.activeNow(this).isEmpty()) finish("시험 끝");
+                if (pendingRule == null && Scheduler.activeNow(this).isEmpty()) finish("시험 끝");
             }, 15_000);
             if (Scheduler.activeNow(this).isEmpty()) return START_NOT_STICKY;
         }
 
+        if (pendingRule != null) return START_STICKY; // 안내 시작 기다리는 중
         List<Store.Rule> active = Scheduler.activeNow(this);
         if (active.isEmpty()) { finish("감시할 규칙 없음"); return START_NOT_STICKY; }
         if (lm == null) startLocation();
@@ -160,6 +198,7 @@ public class WatchService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(Location loc) {
+        if (pendingRule != null) return;
         List<Store.Rule> active = Scheduler.activeNow(this);
         if (active.isEmpty()) { finish("시간대 끝"); return; }
         long now = System.currentTimeMillis();
@@ -180,6 +219,7 @@ public class WatchService extends Service implements LocationListener {
             nearest = Math.min(nearest, d[0] - r.radius);
         }
         if (now - lastDistLog > 60_000) lastDistLog = now;
+        if (pendingRule != null) return;
         if (Scheduler.activeNow(this).isEmpty()) { finish("오늘 할 일 끝"); return; }
         if (nearest != Float.MAX_VALUE) {
             try { requestUpdates(intervalFor(nearest)); } catch (SecurityException e) { finish("위치 권한 없음"); }
@@ -192,8 +232,16 @@ public class WatchService extends Service implements LocationListener {
             for (Store.Rule x : all) if (x.id.equals(r.id)) x.firedDate = Store.today();
             Store.saveRules(this, all);
         }
-        Store.log(this, (test ? "[시험] " : "") + r.place + " 도착 → " + r.dest + " 안내 시작");
-        notifyFired(r);
+        Store.log(this, (test ? "[시험] " : "") + r.place + " 도착 → " + r.dest + " 길안내 열기");
+
+        // 위치는 더 볼 필요 없음. 감시 알림은 '길안내 여는 중'으로 바꾸고 안내가 시작될 때까지 유지.
+        pendingRule = r;
+        if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
+        intervalMs = 0;
+        h.removeCallbacks(minuteCheck);
+        h.removeCallbacks(fireTimeout);
+        h.postDelayed(fireTimeout, FIRE_ARM_MS);
+        getSystemService(NotificationManager.class).notify(NID_WATCH, watchNotification());
 
         Store.Dest d = Store.find(this, r.dest);
         if (d != null && d.hasCoord()) {
@@ -217,6 +265,8 @@ public class WatchService extends Service implements LocationListener {
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
         intervalMs = 0;
         running = false;
+        pendingRule = null;
+        testing = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         Scheduler.setAlarm(this); // 다음 알람
@@ -226,6 +276,7 @@ public class WatchService extends Service implements LocationListener {
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} }
         h.removeCallbacksAndMessages(null);
         running = false;
+        if (instance == this) instance = null;
         super.onDestroy();
     }
 
@@ -237,30 +288,57 @@ public class WatchService extends Service implements LocationListener {
     // ---------------------------------------------------------------- 알림
     private void channels() {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        NotificationChannel w = new NotificationChannel(CH_WATCH, "출근 위치 감시 중", NotificationManager.IMPORTANCE_LOW);
+        nm.deleteNotificationChannel("watch"); // 예전 '조용한 알림' 채널
+        // 소리·진동 없이, 하지만 '조용한 알림' 칸이 아니라 위쪽에 보이도록 기본 중요도.
+        NotificationChannel w = new NotificationChannel(CH_WATCH, "출근 위치 감시 중", NotificationManager.IMPORTANCE_DEFAULT);
+        w.setSound(null, null);
+        w.enableVibration(false);
         w.setShowBadge(false);
         nm.createNotificationChannel(w);
         nm.createNotificationChannel(new NotificationChannel(CH_FIRE, "자동 출발 알림", NotificationManager.IMPORTANCE_HIGH));
     }
 
-    private Notification watchNotification(String act) {
-        StringBuilder sb = new StringBuilder();
-        for (Store.Rule r : Scheduler.activeNow(this)) {
-            if (sb.length() > 0) sb.append(" / ");
-            sb.append(r.place).append(" → ").append(r.dest).append(" (").append(Store.Rule.hm(r.end)).append("까지)");
+    private Notification watchNotification() {
+        String title, body;
+        PendingIntent content;
+        if (pendingRule != null) {
+            title = pendingRule.dest + " 길안내 여는 중";
+            body = "잠금을 풀면 안내시작을 누릅니다 · 안 열렸으면 눌러서 열기";
+            content = PendingIntent.getActivity(this, 5,
+                    LaunchActivity.forDest(this, pendingRule.dest).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        } else {
+            StringBuilder sb = new StringBuilder();
+            for (Store.Rule r : Scheduler.activeNow(this)) {
+                if (sb.length() > 0) sb.append(" / ");
+                sb.append(r.place).append(" → ").append(r.dest).append(" (").append(Store.Rule.hm(r.end)).append("까지)");
+            }
+            title = testing ? "지도도우미 시험 중 (15초 뒤 실행)" : "출근 위치 감시 중";
+            body = sb.length() > 0 ? sb.toString() : "지도도우미";
+            content = PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class),
+                    PendingIntent.FLAG_IMMUTABLE);
         }
-        if (ACT_TEST.equals(act)) sb.setLength(0);
         PendingIntent stop = PendingIntent.getService(this, 3,
                 new Intent(this, WatchService.class).setAction(ACT_STOP_TODAY),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent open = PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class),
-                PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent again = PendingIntent.getBroadcast(this, 6,
+                new Intent(this, Scheduler.class).setAction(Scheduler.ACT_REPOST),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        android.os.Bundle ex = new android.os.Bundle();
+        ex.putBoolean("android.requestPromotedOngoing", true); // 안드로이드 16+: 상태표시줄 '실시간 알림'으로 맨 앞에
         return new Notification.Builder(this, CH_WATCH)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(ACT_TEST.equals(act) ? "지도도우미 시험 중 (15초 뒤 실행)" : "출근 위치 감시 중")
-                .setContentText(sb.length() > 0 ? sb.toString() : "지도도우미")
-                .setContentIntent(open)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setContentIntent(content)
+                .setDeleteIntent(again) // 밀어서 지워도 다시 띄움
                 .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setCategory("navigation")
+                .setWhen(startedAt)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .addExtras(ex)
                 .addAction(new Notification.Action.Builder(null, "오늘은 끄기", stop).build())
                 .build();
     }
@@ -271,8 +349,8 @@ public class WatchService extends Service implements LocationListener {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CH_FIRE)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(r.dest + " 길안내 시작")
-                .setContentText(r.place + " 도착 — 안 열렸으면 눌러서 열기")
+                .setContentTitle(r.dest + " 길안내가 시작되지 않았어요")
+                .setContentText(r.place + " 도착 — 눌러서 열기")
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setTimeoutAfter(15 * 60_000)

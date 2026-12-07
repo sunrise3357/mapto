@@ -18,8 +18,11 @@ import java.util.List;
  */
 public final class Scheduler extends BroadcastReceiver {
 
+    static final String ACT_REPOST = "com.sunrise.maptohelper.REPOST";
+
     @Override
     public void onReceive(Context c, Intent i) {
+        if (ACT_REPOST.equals(i.getAction())) { WatchService.repost(); return; }
         Store.log(c, "알람/시스템 신호: " + i.getAction());
         schedule(c);
     }

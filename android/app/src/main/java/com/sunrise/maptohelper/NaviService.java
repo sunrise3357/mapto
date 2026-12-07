@@ -57,6 +57,10 @@ public class NaviService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e.getPackageName() == null || !Store.NMAP_PKG.contentEquals(e.getPackageName())) return;
+        if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            onNmapNotification(e);
+            return;
+        }
         if (!Store.armed(this)) return;
         long now = System.currentTimeMillis();
         if (now - lastTry < 250) return;
@@ -90,8 +94,20 @@ public class NaviService extends AccessibilityService {
             Store.disarm(this);
             h.removeCallbacks(tick);
             Toast.makeText(this, "지도도우미: 안내를 시작했습니다", Toast.LENGTH_SHORT).show();
+            WatchService.guidanceStarted(this, "안내시작 누름");
         } else {
             Store.nextStep(this, i + 1);
+        }
+    }
+
+    /** 네이버지도가 길안내 알림을 올리면 = 안내가 시작된 것. 위치 감시를 끄고 알림을 정리한다. */
+    private void onNmapNotification(AccessibilityEvent e) {
+        if (!WatchService.running) return;
+        StringBuilder sb = new StringBuilder();
+        for (CharSequence t : e.getText()) if (t != null) sb.append(t).append(' ');
+        String txt = sb.toString();
+        if (txt.matches("(?s).*(안내|도착|하차|승차|환승|정류장|탑승).*")) {
+            WatchService.guidanceStarted(this, "네이버지도 알림: " + txt.trim());
         }
     }
 

@@ -19,7 +19,7 @@ final class Store {
     static final String KAKAO_KEY = "ea563b5554a480da606e9a1889174c89";
 
     /** 단계는 줄로 나누고, 한 단계 안의 후보 글자는 | 로 나눈다. */
-    static final String DEFAULT_STEPS = "안내시작|안내 시작";
+    static final String DEFAULT_STEPS = "안내시작|안내 시작|바로 안내시작|바로안내시작";
     static final long ARM_MS = 60_000;      // 목적지를 연 뒤 버튼을 찾는 시간
     static final long NEXT_STEP_MS = 20_000; // 다음 단계를 찾는 시간
 
@@ -92,7 +92,19 @@ final class Store {
     static boolean screenLog(Context c) { return p(c).getBoolean("screenLog", false); }
     static void setScreenLog(Context c, boolean v) { p(c).edit().putBoolean("screenLog", v).apply(); }
 
-    static String steps(Context c) { return p(c).getString("steps", DEFAULT_STEPS); }
+    static String steps(Context c) {
+        String v = p(c).getString("steps", DEFAULT_STEPS);
+        // 갤럭시 폴드 펼친 화면은 '바로 안내시작' — 예전에 저장된 설정에도 한 번 더해 준다.
+        if (!p(c).getBoolean("stepsFoldAdded", false)) {
+            String[] lines = v.split("\n", -1);
+            if (!lines[0].replaceAll("\\s+", "").contains("바로안내시작")) {
+                lines[0] = lines[0] + "|바로 안내시작|바로안내시작";
+                v = String.join("\n", lines);
+            }
+            p(c).edit().putString("steps", v).putBoolean("stepsFoldAdded", true).apply();
+        }
+        return v;
+    }
     static void setSteps(Context c, String v) {
         p(c).edit().putString("steps", v == null || v.trim().isEmpty() ? DEFAULT_STEPS : v.trim()).apply();
     }
