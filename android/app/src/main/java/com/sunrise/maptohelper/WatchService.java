@@ -113,20 +113,10 @@ public class WatchService extends Service implements LocationListener {
         lm = getSystemService(LocationManager.class);
         Store.log(this, "위치 감시 시작");
         try {
-            boolean any = false;
-            if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 10_000, 0, this, Looper.getMainLooper());
-                any = true;
-            } else {
-                for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-                    if (lm.getAllProviders().contains(p)) {
-                        lm.requestLocationUpdates(p, 10_000, 0, this, Looper.getMainLooper());
-                        any = true;
-                    }
-                }
-            }
-            if (!any) { finish("위치 제공자 없음"); return; }
-            for (String p : lm.getAllProviders()) {
+            if (!requestUpdates(INTERVAL_MID)) { finish("위치 제공자 없음"); return; }
+            List<String> providers = lm.getAllProviders();
+            for (String p : providers) {
+                if (lm == null) break; // 마지막 위치로 이미 실행·종료된 경우
                 Location last = lm.getLastKnownLocation(p);
                 if (last != null && System.currentTimeMillis() - last.getTime() < 120_000) onLocationChanged(last);
             }
@@ -135,11 +125,45 @@ public class WatchService extends Service implements LocationListener {
         }
     }
 
+    // 거리별 확인 간격: 멀면 드물게, 가까우면 자주 (배터리 절약)
+    private static final long INTERVAL_FAR = 60_000, INTERVAL_MID = 20_000, INTERVAL_NEAR = 10_000;
+    private static final float FAR_M = 3000, NEAR_M = 1000;
+    private long intervalMs;
+
+    private static long intervalFor(float meters) {
+        return meters > FAR_M ? INTERVAL_FAR : meters > NEAR_M ? INTERVAL_MID : INTERVAL_NEAR;
+    }
+
+    /** 위치 요청을 주어진 간격으로 (다시) 등록한다. 같은 간격이면 그대로 둔다. */
+    private boolean requestUpdates(long ms) throws SecurityException {
+        if (lm == null) return false;
+        if (ms == intervalMs) return true;
+        lm.removeUpdates(this);
+        boolean any = false;
+        if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER)) {
+            lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, ms, 0, this, Looper.getMainLooper());
+            any = true;
+        } else {
+            for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+                if (lm.getAllProviders().contains(p)) {
+                    lm.requestLocationUpdates(p, ms, 0, this, Looper.getMainLooper());
+                    any = true;
+                }
+            }
+        }
+        if (any) {
+            if (intervalMs != 0) Store.log(this, "확인 간격 " + (ms / 1000) + "초로 변경");
+            intervalMs = ms;
+        }
+        return any;
+    }
+
     @Override
     public void onLocationChanged(Location loc) {
         List<Store.Rule> active = Scheduler.activeNow(this);
         if (active.isEmpty()) { finish("시간대 끝"); return; }
         long now = System.currentTimeMillis();
+        float nearest = Float.MAX_VALUE;
         for (Store.Rule r : active) {
             float[] d = new float[1];
             try {
@@ -153,9 +177,13 @@ public class WatchService extends Service implements LocationListener {
                 fire(r, false);
                 break;
             }
+            nearest = Math.min(nearest, d[0] - r.radius);
         }
         if (now - lastDistLog > 60_000) lastDistLog = now;
-        if (Scheduler.activeNow(this).isEmpty()) finish("오늘 할 일 끝");
+        if (Scheduler.activeNow(this).isEmpty()) { finish("오늘 할 일 끝"); return; }
+        if (nearest != Float.MAX_VALUE) {
+            try { requestUpdates(intervalFor(nearest)); } catch (SecurityException e) { finish("위치 권한 없음"); }
+        }
     }
 
     private void fire(Store.Rule r, boolean test) {
@@ -187,6 +215,7 @@ public class WatchService extends Service implements LocationListener {
         Store.log(this, "위치 감시 종료: " + why);
         h.removeCallbacksAndMessages(null);
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
+        intervalMs = 0;
         running = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
