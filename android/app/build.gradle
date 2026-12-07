@@ -10,8 +10,8 @@ android {
         applicationId 'com.sunrise.maptohelper'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
 
     // 개인용 고정 서명키: 새 버전을 덮어 설치할 수 있도록 항상 같은 키로 서명한다.

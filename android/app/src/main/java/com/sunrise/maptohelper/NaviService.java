@@ -26,14 +26,17 @@ public class NaviService extends AccessibilityService {
     private long verifyArm;      // 어떤 '목적지 열기'에 대한 확인인지
     private boolean awaitingVerify;
     private int clickTries;
-    private static final long SETTLE_MS = 2500; // 목적지를 연 뒤 새 경로 화면이 뜰 때까지 기다림
+    // 첫 확인 때 이미 버튼이 보이면 이전 경로 화면일 수 있다 → 화면이 바뀐 뒤에 누른다(최대 2.5초 대기).
+    private static final long STALE_MAX_MS = 2500;
+    private static final long VERIFY_MS = 1500;
+    private boolean firstLookDone, staleSeen, freshSignal;
     private static final int MAX_TRIES = 3;
     private int lastDumpSig;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             tryStep();
-            if (Store.armed(NaviService.this)) h.postDelayed(this, 700);
+            if (Store.armed(NaviService.this)) h.postDelayed(this, 500);
         }
     };
 
@@ -42,7 +45,7 @@ public class NaviService extends AccessibilityService {
         NaviService s = instance;
         if (s == null) return;
         s.h.removeCallbacks(s.tick);
-        s.h.postDelayed(s.tick, 800);
+        s.h.postDelayed(s.tick, 300);
     }
 
     static boolean running() { return instance != null; }
@@ -68,15 +71,17 @@ public class NaviService extends AccessibilityService {
             return;
         }
         if (!Store.armed(this)) return;
+        // 네이버지도 화면 전환 = 새 경로 화면이 뜬 신호
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && firstLookDone) freshSignal = true;
         long now = System.currentTimeMillis();
-        if (now - lastTry < 250) return;
+        if (now - lastTry < 200) return;
         tryStep();
     }
 
     private void tryStep() {
         lastTry = System.currentTimeMillis();
         if (!Store.armed(this)) return;
-        if (lastTry - lastClick < 1500) return; // 직전 클릭 후 화면이 바뀔 시간
+        if (lastTry - lastClick < VERIFY_MS) return; // 직전 클릭 후 화면이 바뀔 시간
 
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || root.getPackageName() == null
@@ -89,13 +94,27 @@ public class NaviService extends AccessibilityService {
         if (i >= steps.length) { Store.disarm(this); return; }
 
         long armedAt = Store.armedAt(this);
-        if (verifyArm != armedAt) { verifyArm = armedAt; awaitingVerify = false; clickTries = 0; }
-        // 이전 화면에 남아 있던 버튼을 누르지 않도록, 새 경로 화면이 뜰 시간을 준다.
-        if (lastTry - armedAt < SETTLE_MS) return;
+        if (verifyArm != armedAt) {
+            verifyArm = armedAt;
+            awaitingVerify = false;
+            clickTries = 0;
+            firstLookDone = staleSeen = freshSignal = false;
+        }
 
         AccessibilityNodeInfo target = find(root, steps[i]);
+
+        // 이전 화면에 남아 있던 버튼을 누르지 않기
+        if (!firstLookDone) {
+            firstLookDone = true;
+            staleSeen = target != null;
+            if (staleSeen) return;
+        }
+        if (staleSeen && !freshSignal && lastTry - armedAt < STALE_MAX_MS) {
+            if (target == null) freshSignal = true; // 버튼이 한 번 사라짐 → 다음에 보이는 건 새 화면
+            return;
+        }
         if (awaitingVerify) {
-            if (lastTry - lastClick < 2000) return;
+            if (lastTry - lastClick < VERIFY_MS) return;
             if (target == null) {          // 버튼이 사라짐 = 눌린 것
                 awaitingVerify = false;
                 clickTries = 0;
