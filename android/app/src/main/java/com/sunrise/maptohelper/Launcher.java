@@ -37,8 +37,13 @@ final class Launcher {
 
     /** 자동 안내시작 대기를 켜고 네이버지도로 보낸다. */
     static boolean openRoute(Context c, Uri nmapUri, String label) {
+        return openRoute(c, nmapUri, label, Store.ARM_MS);
+    }
+
+    /** armMs: 안내시작 버튼을 기다리는 시간. 위치 자동 출발은 화면이 잠겨 있을 수 있어 길게 준다. */
+    static boolean openRoute(Context c, Uri nmapUri, String label, long armMs) {
         if (Store.autoStart(c)) {
-            Store.arm(c);
+            Store.arm(c, armMs);
             NaviService.kick();
         }
         Store.log(c, "목적지 열기: " + label);

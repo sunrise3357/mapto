@@ -108,8 +108,9 @@ final class Store {
     }
 
     // ---------- 자동 안내시작 대기 ----------
-    static void arm(Context c) {
-        p(c).edit().putLong("armUntil", System.currentTimeMillis() + ARM_MS).putInt("step", 0).apply();
+    static void arm(Context c) { arm(c, ARM_MS); }
+    static void arm(Context c, long ms) {
+        p(c).edit().putLong("armUntil", System.currentTimeMillis() + ms).putInt("step", 0).apply();
     }
     static void disarm(Context c) { p(c).edit().putLong("armUntil", 0).apply(); }
     static boolean armed(Context c) {
@@ -119,6 +120,69 @@ final class Store {
     static void nextStep(Context c, int next) {
         p(c).edit().putInt("step", next).putLong("armUntil", System.currentTimeMillis() + NEXT_STEP_MS).apply();
     }
+
+    // ---------- 위치 자동 출발 규칙 ----------
+    static final class Rule {
+        String id, place, lat, lng, dest, firedDate;
+        int radius, start, end; // start/end: 0시부터 분
+        boolean weekdays, enabled;
+
+        JSONObject json() throws Exception {
+            return new JSONObject().put("id", id).put("place", place).put("lat", lat).put("lng", lng)
+                    .put("dest", dest).put("firedDate", firedDate == null ? "" : firedDate)
+                    .put("radius", radius).put("start", start).put("end", end)
+                    .put("weekdays", weekdays).put("enabled", enabled);
+        }
+
+        static Rule from(JSONObject o) {
+            Rule r = new Rule();
+            r.id = o.optString("id"); r.place = o.optString("place");
+            r.lat = o.optString("lat"); r.lng = o.optString("lng");
+            r.dest = o.optString("dest"); r.firedDate = o.optString("firedDate");
+            r.radius = o.optInt("radius", 300); r.start = o.optInt("start", 420); r.end = o.optInt("end", 480);
+            r.weekdays = o.optBoolean("weekdays", true); r.enabled = o.optBoolean("enabled", true);
+            return r;
+        }
+
+        static String hm(int m) { return String.format(Locale.KOREA, "%02d:%02d", m / 60, m % 60); }
+
+        String summary() {
+            return place + " 반경 " + radius + "m → " + dest + "\n" + (weekdays ? "평일 " : "매일 ")
+                    + hm(start) + "~" + hm(end);
+        }
+    }
+
+    static List<Rule> rules(Context c) {
+        List<Rule> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(p(c).getString("rules", "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(Rule.from(a.getJSONObject(i)));
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    static void saveRules(Context c, List<Rule> list) {
+        JSONArray a = new JSONArray();
+        try { for (Rule r : list) a.put(r.json()); } catch (Exception ignored) {}
+        p(c).edit().putString("rules", a.toString()).apply();
+    }
+
+    static void putRule(Context c, Rule nr) {
+        List<Rule> list = rules(c);
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).id.equals(nr.id)) { list.set(i, nr); saveRules(c, list); return; }
+        }
+        list.add(nr);
+        saveRules(c, list);
+    }
+
+    static void removeRule(Context c, String id) {
+        List<Rule> list = rules(c);
+        for (int i = list.size() - 1; i >= 0; i--) if (list.get(i).id.equals(id)) list.remove(i);
+        saveRules(c, list);
+    }
+
+    static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.KOREA).format(new Date()); }
 
     // ---------- 기록 ----------
     private static final int LOG_MAX = 20_000;

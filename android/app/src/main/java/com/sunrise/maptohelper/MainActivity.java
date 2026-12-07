@@ -35,8 +35,8 @@ public class MainActivity extends Activity {
     private static final int GREEN = Color.parseColor("#03C75A");
     private static final int RED = Color.parseColor("#E5484D");
 
-    private LinearLayout root, destBox;
-    private TextView serviceStatus;
+    private LinearLayout root, destBox, ruleBox;
+    private TextView serviceStatus, permStatus, watchStatus;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
         super.onResume();
         refreshStatus();
         refreshDests();
+        Scheduler.schedule(this);
+        refreshRules();
     }
 
     // ------------------------------------------------------------------ 화면 구성
@@ -116,8 +118,23 @@ public class MainActivity extends Activity {
                 + "링크가 브라우저로만 열리면 아래 버튼 → '지원되는 링크 열기'를 켜세요."));
         root.addView(button("이 앱으로 열 링크 설정", v -> openByDefaultSettings()));
 
-        // 5. 고급
-        section("⑤ 고급 (안 될 때)");
+        // 5. 위치 자동 출발
+        section("⑤ 위치로 자동 출발");
+        root.addView(hint("정한 시간에 정한 장소(예: 강일역) 근처에 가면 목적지(예: 회현역1번출구) 길안내를 "
+                + "자동으로 열고 안내시작까지 누릅니다. 하루 한 번만 실행되고, 시간대에만 위치를 확인합니다."));
+        permStatus = text("", 14, false);
+        root.addView(permStatus);
+        root.addView(button("권한 설정 (위치 '항상 허용' · 알림 · 배터리)", v -> setupPermissions()));
+        watchStatus = text("", 14, true);
+        watchStatus.setPadding(0, dp(6), 0, dp(6));
+        root.addView(watchStatus);
+        ruleBox = new LinearLayout(this);
+        ruleBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(ruleBox);
+        root.addView(button("+ 자동 출발 규칙 추가", v -> addRuleDialog()));
+
+        // 6. 고급
+        section("⑥ 고급 (안 될 때)");
         root.addView(hint("누를 버튼 글자를 한 줄에 한 단계씩 적습니다. 같은 단계의 다른 이름은 | 로 구분합니다. "
                 + "예) 둘째 줄에 '확인|시작' 을 적으면 안내시작 뒤에 뜨는 확인 창도 누릅니다."));
         EditText steps = new EditText(this);
@@ -182,6 +199,227 @@ public class MainActivity extends Activity {
             card.addView(row);
             destBox.addView(card, lp);
         }
+    }
+
+    // ------------------------------------------------------------------ 위치 자동 출발
+    private boolean granted(String perm) {
+        return checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean bgLocationOk() {
+        return granted(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                && (Build.VERSION.SDK_INT < 29 || granted(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION));
+    }
+
+    private boolean notifOk() {
+        return Build.VERSION.SDK_INT < 33 || granted(android.Manifest.permission.POST_NOTIFICATIONS);
+    }
+
+    private boolean batteryOk() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private void refreshRules() {
+        permStatus.setText("위치 항상 허용 " + (bgLocationOk() ? "✔" : "✘")
+                + "   알림 " + (notifOk() ? "✔" : "✘")
+                + "   배터리 제한 없음 " + (batteryOk() ? "✔" : "✘"));
+        permStatus.setTextColor(bgLocationOk() ? Color.parseColor("#1A1A1A") : RED);
+        watchStatus.setText(Scheduler.nextText(this));
+        watchStatus.setTextColor(WatchService.running ? GREEN : Color.parseColor("#1A1A1A"));
+
+        ruleBox.removeAllViews();
+        List<Store.Rule> rules = Store.rules(this);
+        if (rules.isEmpty()) ruleBox.addView(hint("규칙이 없습니다. 예) 평일 07:00~08:00, 강일역 반경 300m → 회현역1번출구"));
+        String today = Store.today();
+        for (Store.Rule r : rules) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(dp(12), dp(10), dp(12), dp(10));
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#EEF8F2"));
+            bg.setCornerRadius(dp(12));
+            card.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = dp(8);
+
+            Switch en = new Switch(this);
+            en.setText(r.summary());
+            en.setTextSize(15);
+            en.setChecked(r.enabled);
+            en.setOnCheckedChangeListener((c, on) -> {
+                r.enabled = on;
+                Store.putRule(this, r);
+                Scheduler.schedule(this);
+                refreshRules();
+            });
+            card.addView(en);
+            if (today.equals(r.firedDate)) card.addView(hint("오늘은 이미 실행됨"));
+
+            LinearLayout row = new LinearLayout(this);
+            row.addView(button("시험 (15초 뒤)", v -> {
+                WatchService.test(this, r.id);
+                toast("15초 뒤 실행합니다. 홈으로 나가거나 화면을 꺼 보세요.");
+            }));
+            if (today.equals(r.firedDate)) {
+                row.addView(button("오늘 다시 켜기", v -> {
+                    r.firedDate = "";
+                    Store.putRule(this, r);
+                    Scheduler.schedule(this);
+                    refreshRules();
+                }));
+            }
+            row.addView(button("삭제", v -> new AlertDialog.Builder(this)
+                    .setMessage("이 규칙을 삭제할까요?")
+                    .setPositiveButton("삭제", (x, y) -> {
+                        Store.removeRule(this, r.id);
+                        Scheduler.schedule(this);
+                        refreshRules();
+                    })
+                    .setNegativeButton("취소", null).show()));
+            card.addView(row);
+            ruleBox.addView(card, lp);
+        }
+    }
+
+    /** 필요한 권한을 하나씩 차례로 요청한다. */
+    private void setupPermissions() {
+        if (!granted(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
+            requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION}, 10);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 29 && !granted(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+            new AlertDialog.Builder(this)
+                    .setMessage("출근 시간에 앱을 열지 않아도 위치를 확인하려면, 다음 화면에서 '항상 허용'을 골라 주세요.")
+                    .setPositiveButton("다음", (x, y) -> requestPermissions(
+                            new String[]{android.Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 11))
+                    .setNegativeButton("취소", null).show();
+            return;
+        }
+        if (!notifOk()) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 12);
+            return;
+        }
+        if (!batteryOk()) {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            }
+            return;
+        }
+        toast("모든 권한 준비됨");
+        refreshRules();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        boolean ok = results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        refreshRules();
+        if (ok) setupPermissions();
+        else if (code == 11) toast("설정 → 애플리케이션 → 지도도우미 → 권한 → 위치 → '항상 허용'으로 바꿔 주세요");
+        else toast("권한이 없으면 위치 자동 출발이 동작하지 않습니다");
+    }
+
+    private static int parseHm(String s) {
+        String[] p = s.trim().split("[:시 ]+");
+        int h = Integer.parseInt(p[0].trim());
+        int m = p.length > 1 && !p[1].trim().isEmpty() ? Integer.parseInt(p[1].replace("분", "").trim()) : 0;
+        if (h < 0 || h > 23 || m < 0 || m > 59) throw new IllegalArgumentException();
+        return h * 60 + m;
+    }
+
+    private void addRuleDialog() {
+        List<Store.Dest> dests = Store.dests(this);
+        if (dests.isEmpty()) { toast("먼저 ② 목적지를 추가하세요"); return; }
+
+        LinearLayout f = new LinearLayout(this);
+        f.setOrientation(LinearLayout.VERTICAL);
+        f.setPadding(dp(20), dp(8), dp(20), 0);
+        f.addView(hint("이 장소 근처에 가면"));
+        EditText place = new EditText(this);
+        place.setText("강일역");
+        f.addView(place);
+        f.addView(hint("반경 (m)"));
+        EditText radius = new EditText(this);
+        radius.setText("300");
+        radius.setInputType(InputType.TYPE_CLASS_NUMBER);
+        f.addView(radius);
+        f.addView(hint("이 목적지 안내 시작"));
+        android.widget.Spinner sp = new android.widget.Spinner(this);
+        String[] names = new String[dests.size()];
+        int sel = 0;
+        for (int i = 0; i < dests.size(); i++) {
+            names[i] = dests.get(i).name;
+            if (names[i].equals("회현역1번출구")) sel = i;
+        }
+        sp.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
+        sp.setSelection(sel);
+        f.addView(sp);
+        f.addView(hint("시간대 (시작 ~ 끝)"));
+        LinearLayout tr = new LinearLayout(this);
+        EditText st = new EditText(this);
+        st.setText("07:00");
+        EditText en = new EditText(this);
+        en.setText("08:00");
+        tr.addView(st, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        tr.addView(text(" ~ ", 16, false));
+        tr.addView(en, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        f.addView(tr);
+        android.widget.CheckBox wd = new android.widget.CheckBox(this);
+        wd.setText("평일만 (토·일 제외)");
+        wd.setChecked(true);
+        f.addView(wd);
+
+        new AlertDialog.Builder(this)
+                .setTitle("자동 출발 규칙")
+                .setView(f)
+                .setPositiveButton("장소 검색 후 저장", (x, y) -> {
+                    Store.Rule r = new Store.Rule();
+                    try {
+                        r.start = parseHm(st.getText().toString());
+                        r.end = parseHm(en.getText().toString());
+                        r.radius = Math.max(50, Integer.parseInt(radius.getText().toString().trim()));
+                    } catch (Exception e) { toast("시간(예: 07:00)이나 반경을 확인하세요"); return; }
+                    if (r.end <= r.start) { toast("끝 시각이 시작보다 늦어야 합니다"); return; }
+                    r.id = "r" + System.currentTimeMillis();
+                    r.place = place.getText().toString().trim();
+                    r.dest = names[sp.getSelectedItemPosition()];
+                    r.weekdays = wd.isChecked();
+                    r.enabled = true;
+                    r.firedDate = "";
+                    if (r.place.isEmpty()) { toast("장소를 입력하세요"); return; }
+                    pickPlaceAndSave(r);
+                })
+                .setNegativeButton("취소", null).show();
+    }
+
+    private void pickPlaceAndSave(Store.Rule r) {
+        toast("'" + r.place + "' 검색 중…");
+        new Thread(() -> {
+            List<Launcher.Place> res = Launcher.search(r.place);
+            runOnUiThread(() -> {
+                if (res.isEmpty()) { toast("장소를 찾지 못했습니다"); return; }
+                String[] items = new String[res.size()];
+                for (int i = 0; i < res.size(); i++) items[i] = res.get(i).name + "\n" + res.get(i).addr;
+                new AlertDialog.Builder(this)
+                        .setTitle("'" + r.place + "' 위치 선택")
+                        .setItems(items, (x, which) -> {
+                            r.lat = res.get(which).lat;
+                            r.lng = res.get(which).lng;
+                            Store.putRule(this, r);
+                            Scheduler.schedule(this);
+                            refreshRules();
+                            toast("저장했습니다");
+                            if (!bgLocationOk() || !notifOk() || !batteryOk()) setupPermissions();
+                        })
+                        .setNegativeButton("취소", null).show();
+            });
+        }).start();
     }
 
     // ------------------------------------------------------------------ 동작

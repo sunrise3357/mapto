@@ -1,0 +1,98 @@
+package com.sunrise.maptohelper;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+
+/**
+ * 위치 자동 출발 시간표.
+ * 시간대가 시작되면 알람으로 WatchService(위치 감시)를 켜고, 다음 시작 시각 알람을 다시 건다.
+ * 재부팅·앱 업데이트 뒤에도 다시 건다.
+ */
+public final class Scheduler extends BroadcastReceiver {
+
+    @Override
+    public void onReceive(Context c, Intent i) {
+        Store.log(c, "알람/시스템 신호: " + i.getAction());
+        schedule(c);
+    }
+
+    static boolean dayOk(Store.Rule r, Calendar cal) {
+        int dow = cal.get(Calendar.DAY_OF_WEEK);
+        return !r.weekdays || (dow != Calendar.SATURDAY && dow != Calendar.SUNDAY);
+    }
+
+    /** 지금 감시해야 하는 규칙들. */
+    static List<Store.Rule> activeNow(Context c) {
+        Calendar cal = Calendar.getInstance();
+        int now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+        String today = Store.today();
+        List<Store.Rule> out = new ArrayList<>();
+        for (Store.Rule r : Store.rules(c)) {
+            if (!r.enabled || today.equals(r.firedDate) || !dayOk(r, cal)) continue;
+            if (now >= r.start && now < r.end) out.add(r);
+        }
+        return out;
+    }
+
+    /** 다음에 감시가 시작될 시각(ms). 없으면 -1. */
+    static long nextStart(Context c) {
+        long best = -1;
+        long nowMs = System.currentTimeMillis();
+        String today = Store.today();
+        for (Store.Rule r : Store.rules(c)) {
+            if (!r.enabled) continue;
+            for (int d = 0; d <= 7; d++) {
+                Calendar cal = Calendar.getInstance();
+                cal.add(Calendar.DAY_OF_YEAR, d);
+                cal.set(Calendar.HOUR_OF_DAY, r.start / 60);
+                cal.set(Calendar.MINUTE, r.start % 60);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                if (cal.getTimeInMillis() <= nowMs || !dayOk(r, cal)) continue;
+                if (d == 0 && today.equals(r.firedDate)) continue;
+                if (best < 0 || cal.getTimeInMillis() < best) best = cal.getTimeInMillis();
+                break;
+            }
+        }
+        return best;
+    }
+
+    static void schedule(Context c) {
+        if (!activeNow(c).isEmpty() && !WatchService.running) WatchService.start(c);
+        setAlarm(c);
+    }
+
+    /** 다음 시작 시각 알람만 건다 (감시를 끝낼 때 다시 켜지는 일이 없도록). */
+    static void setAlarm(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 1,
+                new Intent(c, Scheduler.class).setAction("com.sunrise.maptohelper.WATCH_ALARM"),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        am.cancel(pi);
+        long at = nextStart(c);
+        if (at < 0) return;
+        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+    }
+
+    static String nextText(Context c) {
+        if (WatchService.running) return "지금 위치 감시 중";
+        long at = nextStart(c);
+        if (at < 0) return "예정된 감시 없음";
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(at);
+        String[] days = {"", "일", "월", "화", "수", "목", "금", "토"};
+        return String.format(java.util.Locale.KOREA, "다음 감시: %d/%d(%s) %02d:%02d",
+                cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH), days[cal.get(Calendar.DAY_OF_WEEK)],
+                cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+    }
+}

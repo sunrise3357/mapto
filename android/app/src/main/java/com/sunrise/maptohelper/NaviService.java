@@ -44,6 +44,7 @@ public class NaviService extends AccessibilityService {
     @Override protected void onServiceConnected() {
         instance = this;
         if (Store.armed(this)) kick();
+        Scheduler.schedule(this); // 위치 자동 출발 알람 다시 걸기
     }
 
     @Override public boolean onUnbind(android.content.Intent i) {
