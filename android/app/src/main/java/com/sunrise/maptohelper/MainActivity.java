@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
         root.addView(hint("알림 순서는 폰이 '알림 중요도'로 정합니다. 네이버지도 알림 설정에서 "
                 + "길안내/도착알림 관련 항목을 모두 '중요(소리·팝업)'로 바꾸면 다른 알림보다 맨 앞에 고정됩니다. "
                 + "삼성 One UI 7 이상은 '실시간 알림'(Now bar)도 켜 두세요."));
-        root.addView(button("네이버지도 알림 설정 열기", v -> openNmapNotificationSettings()));
+        root.addView(button("네이버지도 앱 정보 열기 → 알림", v -> openNmapNotificationSettings()));
 
         // 4. 웹 링크 연동
         section("④ 기존 mapto 웹 링크와 같이 쓰기");
@@ -235,12 +235,14 @@ public class MainActivity extends Activity {
     }
 
     private void openNmapNotificationSettings() {
+        // 최신 안드로이드는 다른 앱의 알림 설정 화면을 바로 열어 주지 않으므로(자기 앱 화면이 뜸)
+        // 네이버지도 '앱 정보'를 열고 거기서 '알림'으로 들어가게 한다.
         try {
-            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, Store.NMAP_PKG));
-        } catch (Exception e) {
             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + Store.NMAP_PKG)));
+            Toast.makeText(this, "네이버 지도 앱 정보 → '알림' → 길안내 항목을 '중요'로", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            toast("네이버지도 앱을 찾을 수 없습니다");
         }
     }
 
