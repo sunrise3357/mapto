@@ -38,6 +38,9 @@ public class WatchService extends Service implements LocationListener {
     private long lastDistLog, startedAt;
     private Store.Rule pendingRule; // 도착해서 길안내를 연 규칙 (안내 시작을 기다리는 중)
     private boolean testing;
+    // 알림에 보여 줄 가장 가까운 장소까지 거리
+    private String nearPlace;
+    private float nearDist = -1, nearRadius;
 
     /** 길안내를 열었는데 시간 안에 안내가 시작되지 않으면: 눌러서 여는 알림을 남기고 끝낸다. */
     private final Runnable fireTimeout = () -> {
@@ -203,6 +206,7 @@ public class WatchService extends Service implements LocationListener {
         if (active.isEmpty()) { finish("시간대 끝"); return; }
         long now = System.currentTimeMillis();
         float nearest = Float.MAX_VALUE;
+        nearPlace = null;
         for (Store.Rule r : active) {
             float[] d = new float[1];
             try {
@@ -216,14 +220,21 @@ public class WatchService extends Service implements LocationListener {
                 fire(r, false);
                 break;
             }
-            nearest = Math.min(nearest, d[0] - r.radius);
+            if (d[0] - r.radius < nearest) {
+                nearest = d[0] - r.radius;
+                nearPlace = r.place;
+                nearDist = d[0];
+                nearRadius = r.radius;
+            }
         }
         if (now - lastDistLog > 60_000) lastDistLog = now;
         if (pendingRule != null) return;
         if (Scheduler.activeNow(this).isEmpty()) { finish("오늘 할 일 끝"); return; }
         if (nearest != Float.MAX_VALUE) {
-            try { requestUpdates(intervalFor(nearest)); } catch (SecurityException e) { finish("위치 권한 없음"); }
+            try { requestUpdates(intervalFor(nearest)); } catch (SecurityException e) { finish("위치 권한 없음"); return; }
         }
+        // 알림의 남은 거리 갱신 (소리 없이)
+        getSystemService(NotificationManager.class).notify(NID_WATCH, watchNotification());
     }
 
     private void fire(Store.Rule r, boolean test) {
@@ -313,7 +324,14 @@ public class WatchService extends Service implements LocationListener {
                 if (sb.length() > 0) sb.append(" / ");
                 sb.append(r.place).append(" → ").append(r.dest).append(" (").append(Store.Rule.hm(r.end)).append("까지)");
             }
-            title = testing ? "지도도우미 시험 중 (15초 뒤 실행)" : "출근 위치 감시 중";
+            if (testing) {
+                title = "지도도우미 시험 중 (15초 뒤 실행)";
+            } else if (nearPlace != null) {
+                title = nearPlace + "까지 " + fmtDist(nearDist) + " 남음";
+                sb.insert(0, "도착 반경 " + Math.round(nearRadius) + "m · " + (intervalMs / 1000) + "초마다 확인\n");
+            } else {
+                title = "출근 위치 감시 중 · 위치 찾는 중";
+            }
             body = sb.length() > 0 ? sb.toString() : "지도도우미";
             content = PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class),
                     PendingIntent.FLAG_IMMUTABLE);
@@ -330,6 +348,7 @@ public class WatchService extends Service implements LocationListener {
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title)
                 .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(content)
                 .setDeleteIntent(again) // 밀어서 지워도 다시 띄움
                 .setOngoing(true)
@@ -341,6 +360,10 @@ public class WatchService extends Service implements LocationListener {
                 .addExtras(ex)
                 .addAction(new Notification.Action.Builder(null, "오늘은 끄기", stop).build())
                 .build();
+    }
+
+    private static String fmtDist(float m) {
+        return m >= 1000 ? String.format(java.util.Locale.KOREA, "%.1fkm", m / 1000f) : Math.round(m) + "m";
     }
 
     private void notifyFired(Store.Rule r) {

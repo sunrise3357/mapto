@@ -22,6 +22,12 @@ public class NaviService extends AccessibilityService {
     private static NaviService instance;
     private final Handler h = new Handler(Looper.getMainLooper());
     private long lastTry, lastClick, lastDump;
+    // 누른 뒤 버튼이 사라졌는지 확인 (안 사라졌으면 다시 누름)
+    private long verifyArm;      // 어떤 '목적지 열기'에 대한 확인인지
+    private boolean awaitingVerify;
+    private int clickTries;
+    private static final long SETTLE_MS = 2500; // 목적지를 연 뒤 새 경로 화면이 뜰 때까지 기다림
+    private static final int MAX_TRIES = 3;
     private int lastDumpSig;
 
     private final Runnable tick = new Runnable() {
@@ -82,15 +88,41 @@ public class NaviService extends AccessibilityService {
         int i = Store.step(this);
         if (i >= steps.length) { Store.disarm(this); return; }
 
+        long armedAt = Store.armedAt(this);
+        if (verifyArm != armedAt) { verifyArm = armedAt; awaitingVerify = false; clickTries = 0; }
+        // 이전 화면에 남아 있던 버튼을 누르지 않도록, 새 경로 화면이 뜰 시간을 준다.
+        if (lastTry - armedAt < SETTLE_MS) return;
+
         AccessibilityNodeInfo target = find(root, steps[i]);
+        if (awaitingVerify) {
+            if (lastTry - lastClick < 2000) return;
+            if (target == null) {          // 버튼이 사라짐 = 눌린 것
+                awaitingVerify = false;
+                clickTries = 0;
+                stepDone(i, steps.length);
+                return;
+            }
+            if (clickTries >= MAX_TRIES) {
+                Store.log(this, "단계 " + (i + 1) + ": " + MAX_TRIES + "번 눌렀는데 화면이 그대로 — 중단");
+                awaitingVerify = false;
+                clickTries = 0;
+                Store.disarm(this);
+                return;
+            }
+        }
         if (target == null) return;
 
         boolean ok = click(target);
         lastClick = System.currentTimeMillis();
-        Store.log(this, "단계 " + (i + 1) + " '" + label(target) + "' 누름" + (ok ? "" : " (실패)"));
-        if (!ok) return;
+        clickTries++;
+        Store.log(this, "단계 " + (i + 1) + " '" + label(target) + "' 누름"
+                + (clickTries > 1 ? " (" + clickTries + "번째)" : "") + (ok ? "" : " (실패)"));
+        awaitingVerify = true;
+    }
 
-        if (i + 1 >= steps.length) {
+    private void stepDone(int i, int total) {
+        Store.log(this, "단계 " + (i + 1) + " 확인됨");
+        if (i + 1 >= total) {
             Store.disarm(this);
             h.removeCallbacks(tick);
             Toast.makeText(this, "지도도우미: 안내를 시작했습니다", Toast.LENGTH_SHORT).show();

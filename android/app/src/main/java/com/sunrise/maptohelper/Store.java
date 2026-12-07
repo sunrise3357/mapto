@@ -122,12 +122,14 @@ final class Store {
     // ---------- 자동 안내시작 대기 ----------
     static void arm(Context c) { arm(c, ARM_MS); }
     static void arm(Context c, long ms) {
-        p(c).edit().putLong("armUntil", System.currentTimeMillis() + ms).putInt("step", 0).apply();
+        long now = System.currentTimeMillis();
+        p(c).edit().putLong("armUntil", now + ms).putLong("armedAt", now).putInt("step", 0).apply();
     }
     static void disarm(Context c) { p(c).edit().putLong("armUntil", 0).apply(); }
     static boolean armed(Context c) {
         return autoStart(c) && p(c).getLong("armUntil", 0) > System.currentTimeMillis();
     }
+    static long armedAt(Context c) { return p(c).getLong("armedAt", 0); }
     static int step(Context c) { return p(c).getInt("step", 0); }
     static void nextStep(Context c, int next) {
         p(c).edit().putInt("step", next).putLong("armUntil", System.currentTimeMillis() + NEXT_STEP_MS).apply();
