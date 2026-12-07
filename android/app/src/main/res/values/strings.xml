@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">지도도우미</string>
+    <string name="service_name">지도도우미 자동 안내시작</string>
+    <string name="service_desc">지도도우미에서 목적지를 열었을 때만, 약 1분 동안 네이버지도 화면의 \'안내시작\' 버튼을 대신 눌러 줍니다. 네이버지도 외의 앱 화면은 읽지 않습니다.</string>
+</resources>

@@ -1,0 +1,167 @@
+package com.sunrise.maptohelper;
+
+import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 지도도우미로 목적지를 연 직후(약 1분)에만 동작한다.
+ * 네이버지도 화면에서 설정된 글자(기본 '안내시작')의 버튼을 찾아 대신 누른다.
+ */
+public class NaviService extends AccessibilityService {
+
+    private static NaviService instance;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private long lastTry, lastClick, lastDump;
+    private int lastDumpSig;
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            tryStep();
+            if (Store.armed(NaviService.this)) h.postDelayed(this, 700);
+        }
+    };
+
+    /** 목적지를 열 때 호출: 이벤트가 안 와도 주기적으로 화면을 확인한다. */
+    static void kick() {
+        NaviService s = instance;
+        if (s == null) return;
+        s.h.removeCallbacks(s.tick);
+        s.h.postDelayed(s.tick, 800);
+    }
+
+    static boolean running() { return instance != null; }
+
+    @Override protected void onServiceConnected() {
+        instance = this;
+        if (Store.armed(this)) kick();
+    }
+
+    @Override public boolean onUnbind(android.content.Intent i) {
+        instance = null;
+        h.removeCallbacks(tick);
+        return super.onUnbind(i);
+    }
+
+    @Override public void onInterrupt() {}
+
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e.getPackageName() == null || !Store.NMAP_PKG.contentEquals(e.getPackageName())) return;
+        if (!Store.armed(this)) return;
+        long now = System.currentTimeMillis();
+        if (now - lastTry < 250) return;
+        tryStep();
+    }
+
+    private void tryStep() {
+        lastTry = System.currentTimeMillis();
+        if (!Store.armed(this)) return;
+        if (lastTry - lastClick < 1500) return; // 직전 클릭 후 화면이 바뀔 시간
+
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || root.getPackageName() == null
+                || !Store.NMAP_PKG.contentEquals(root.getPackageName())) return;
+
+        if (Store.screenLog(this)) dumpScreen(root);
+
+        String[][] steps = Store.stepList(this);
+        int i = Store.step(this);
+        if (i >= steps.length) { Store.disarm(this); return; }
+
+        AccessibilityNodeInfo target = find(root, steps[i]);
+        if (target == null) return;
+
+        boolean ok = click(target);
+        lastClick = System.currentTimeMillis();
+        Store.log(this, "단계 " + (i + 1) + " '" + label(target) + "' 누름" + (ok ? "" : " (실패)"));
+        if (!ok) return;
+
+        if (i + 1 >= steps.length) {
+            Store.disarm(this);
+            h.removeCallbacks(tick);
+            Toast.makeText(this, "지도도우미: 안내를 시작했습니다", Toast.LENGTH_SHORT).show();
+        } else {
+            Store.nextStep(this, i + 1);
+        }
+    }
+
+    private static String norm(CharSequence s) {
+        return s == null ? "" : s.toString().replaceAll("\\s+", "");
+    }
+
+    private static String label(AccessibilityNodeInfo n) {
+        CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+        return t == null ? "" : t.toString();
+    }
+
+    /** 글자가 정확히 같은 버튼 우선, 없으면 글자를 포함한 짧은 버튼. */
+    private static AccessibilityNodeInfo find(AccessibilityNodeInfo root, String[] alts) {
+        AccessibilityNodeInfo loose = null;
+        for (String alt : alts) {
+            String want = norm(alt);
+            List<AccessibilityNodeInfo> hits = root.findAccessibilityNodeInfosByText(alt);
+            if (hits == null) continue;
+            for (AccessibilityNodeInfo n : hits) {
+                if (!n.isVisibleToUser()) continue;
+                String txt = norm(n.getText()), desc = norm(n.getContentDescription());
+                if (txt.equals(want) || desc.equals(want)) return n;
+                if (loose == null && ((txt.contains(want) && txt.length() <= want.length() + 4)
+                        || (desc.contains(want) && desc.length() <= want.length() + 4))) loose = n;
+            }
+        }
+        return loose;
+    }
+
+    /** 눌리는 상위 요소를 찾아 클릭, 안 되면 화면 좌표를 직접 터치. */
+    private boolean click(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo cur = n;
+        for (int d = 0; cur != null && d < 6; d++) {
+            if (cur.isClickable() && cur.isEnabled() && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true;
+            cur = cur.getParent();
+        }
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        if (r.isEmpty()) return false;
+        Path p = new Path();
+        p.moveTo(r.exactCenterX(), r.exactCenterY());
+        GestureDescription g = new GestureDescription.Builder()
+                .addStroke(new GestureDescription.StrokeDescription(p, 0, 60)).build();
+        return dispatchGesture(g, null, null);
+    }
+
+    /** 화면 글자 기록: 버튼 글자가 다를 때 맞춰 넣을 수 있도록. 같은 화면은 한 번만. */
+    private void dumpScreen(AccessibilityNodeInfo root) {
+        long now = System.currentTimeMillis();
+        if (now - lastDump < 1500) return;
+        List<String> lines = new ArrayList<>();
+        collect(root, lines, 0);
+        int sig = lines.hashCode();
+        if (sig == lastDumpSig) return;
+        lastDumpSig = sig;
+        lastDump = now;
+        StringBuilder sb = new StringBuilder("화면 글자 ----\n");
+        for (int i = 0; i < lines.size() && i < 120; i++) sb.append("  ").append(lines.get(i)).append('\n');
+        Store.log(this, sb.toString());
+    }
+
+    private static void collect(AccessibilityNodeInfo n, List<String> out, int depth) {
+        if (n == null || depth > 40 || out.size() >= 120) return;
+        CharSequence t = n.getText(), d = n.getContentDescription();
+        if ((t != null && t.length() > 0) || (d != null && d.length() > 0)) {
+            if (n.isVisibleToUser()) {
+                out.add((t != null ? t : "") + (d != null && d.length() > 0 ? " [설명:" + d + "]" : "")
+                        + (n.isClickable() ? " (눌림)" : ""));
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collect(n.getChild(i), out, depth + 1);
+    }
+}

@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.sunrise.maptohelper'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.sunrise.maptohelper'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // 개인용 고정 서명키: 새 버전을 덮어 설치할 수 있도록 항상 같은 키로 서명한다.
+    signingConfigs {
+        fixed {
+            storeFile file('mapto-helper.keystore')
+            storePassword 'maptohelper'
+            keyAlias 'mapto'
+            keyPassword 'maptohelper'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fixed
+        }
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
