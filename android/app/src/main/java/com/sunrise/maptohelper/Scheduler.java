@@ -28,8 +28,7 @@ public final class Scheduler extends BroadcastReceiver {
     }
 
     static boolean dayOk(Store.Rule r, Calendar cal) {
-        int dow = cal.get(Calendar.DAY_OF_WEEK);
-        return !r.weekdays || (dow != Calendar.SATURDAY && dow != Calendar.SUNDAY);
+        return (r.days & Store.Rule.bitOf(cal.get(Calendar.DAY_OF_WEEK))) != 0;
     }
 
     /** 지금 감시해야 하는 규칙들. */
@@ -87,15 +86,20 @@ public final class Scheduler extends BroadcastReceiver {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
     }
 
+    /** 다음 감시 시작 안내. 예) "내일(화) 07:00 시작 예정" */
     static String nextText(Context c) {
-        if (WatchService.running) return "지금 위치 감시 중";
         long at = nextStart(c);
-        if (at < 0) return "예정된 감시 없음";
+        if (at < 0) return "예정된 모니터링 없음";
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(at);
+        Calendar today = Calendar.getInstance();
+        int diff = cal.get(Calendar.DAY_OF_YEAR) - today.get(Calendar.DAY_OF_YEAR);
+        if (diff < 0) diff += today.getActualMaximum(Calendar.DAY_OF_YEAR);
         String[] days = {"", "일", "월", "화", "수", "목", "금", "토"};
-        return String.format(java.util.Locale.KOREA, "다음 감시: %d/%d(%s) %02d:%02d",
-                cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH), days[cal.get(Calendar.DAY_OF_WEEK)],
+        String d = days[cal.get(Calendar.DAY_OF_WEEK)];
+        String when = diff == 0 ? "오늘" : diff == 1 ? "내일(" + d + ")"
+                : (cal.get(Calendar.MONTH) + 1) + "/" + cal.get(Calendar.DAY_OF_MONTH) + "(" + d + ")";
+        return String.format(java.util.Locale.KOREA, "%s %02d:%02d 시작 예정", when,
                 cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
     }
 }

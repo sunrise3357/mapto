@@ -137,33 +137,49 @@ final class Store {
 
     // ---------- 위치 자동 출발 규칙 ----------
     static final class Rule {
-        String id, place, lat, lng, dest, firedDate;
+        String id, name, place, lat, lng, dest, firedDate;
         int radius, start, end; // start/end: 0시부터 분
-        boolean weekdays, enabled;
+        int days;               // 요일 비트: 월=1, 화=2, 수=4, 목=8, 금=16, 토=32, 일=64
+        boolean enabled;
+
+        static final int WEEKDAYS = 0b0011111, EVERYDAY = 0b1111111;
+        static final String[] DAY_NAMES = {"월", "화", "수", "목", "금", "토", "일"};
 
         JSONObject json() throws Exception {
-            return new JSONObject().put("id", id).put("place", place).put("lat", lat).put("lng", lng)
+            return new JSONObject().put("id", id).put("name", name).put("place", place).put("lat", lat).put("lng", lng)
                     .put("dest", dest).put("firedDate", firedDate == null ? "" : firedDate)
                     .put("radius", radius).put("start", start).put("end", end)
-                    .put("weekdays", weekdays).put("enabled", enabled);
+                    .put("days", days).put("enabled", enabled);
         }
 
         static Rule from(JSONObject o) {
             Rule r = new Rule();
-            r.id = o.optString("id"); r.place = o.optString("place");
+            r.id = o.optString("id"); r.name = o.optString("name", "출근");
+            r.place = o.optString("place");
             r.lat = o.optString("lat"); r.lng = o.optString("lng");
             r.dest = o.optString("dest"); r.firedDate = o.optString("firedDate");
             r.radius = o.optInt("radius", 300); r.start = o.optInt("start", 420); r.end = o.optInt("end", 480);
-            r.weekdays = o.optBoolean("weekdays", true); r.enabled = o.optBoolean("enabled", true);
+            // 예전 '평일만' 설정을 요일 비트로 옮김
+            r.days = o.has("days") ? o.optInt("days", WEEKDAYS) : (o.optBoolean("weekdays", true) ? WEEKDAYS : EVERYDAY);
+            r.enabled = o.optBoolean("enabled", true);
             return r;
         }
 
+        /** Calendar.DAY_OF_WEEK(일=1..토=7) → 비트 */
+        static int bitOf(int calDow) { return 1 << ((calDow + 5) % 7); }
+
         static String hm(int m) { return String.format(Locale.KOREA, "%02d:%02d", m / 60, m % 60); }
 
-        String summary() {
-            return place + " 반경 " + radius + "m → " + dest + "\n" + (weekdays ? "평일 " : "매일 ")
-                    + hm(start) + "~" + hm(end);
+        String daysText() {
+            if (days == EVERYDAY) return "매일";
+            if (days == WEEKDAYS) return "평일 (월~금)";
+            if (days == 0b1100000) return "주말";
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 7; i++) if ((days & (1 << i)) != 0) sb.append(sb.length() > 0 ? " " : "").append(DAY_NAMES[i]);
+            return sb.length() > 0 ? sb.toString() : "요일 없음";
         }
+
+        String route() { return place + " " + radius + "m → " + dest; }
     }
 
     static List<Rule> rules(Context c) {

@@ -26,6 +26,8 @@ import java.util.List;
 public class WatchService extends Service implements LocationListener {
 
     static volatile boolean running;
+    /** 홈 화면 상태 카드용 (예: "길동역까지 903m · 10초마다 확인"). 알림에는 쓰지 않는다. */
+    static volatile String liveStatus;
     private static WatchService instance;
 
     private static final String CH_WATCH = "watch2", CH_FIRE = "fire";
@@ -233,8 +235,10 @@ public class WatchService extends Service implements LocationListener {
         if (nearest != Float.MAX_VALUE) {
             try { requestUpdates(intervalFor(nearest)); } catch (SecurityException e) { finish("위치 권한 없음"); return; }
         }
-        // 알림의 남은 거리 갱신 (소리 없이)
-        getSystemService(NotificationManager.class).notify(NID_WATCH, watchNotification());
+        // 남은 거리는 알림이 아니라 홈 화면 상태 카드에만 보여 준다 (알림은 고정 문구).
+        if (nearPlace != null) {
+            liveStatus = nearPlace + "까지 " + fmtDist(nearDist) + " 남음 · " + (intervalMs / 1000) + "초마다 확인";
+        }
     }
 
     private void fire(Store.Rule r, boolean test) {
@@ -247,6 +251,7 @@ public class WatchService extends Service implements LocationListener {
 
         // 위치는 더 볼 필요 없음. 감시 알림은 '길안내 여는 중'으로 바꾸고 안내가 시작될 때까지 유지.
         pendingRule = r;
+        liveStatus = r.dest + " 길안내 여는 중";
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
         intervalMs = 0;
         h.removeCallbacks(minuteCheck);
@@ -278,6 +283,7 @@ public class WatchService extends Service implements LocationListener {
         running = false;
         pendingRule = null;
         testing = false;
+        liveStatus = null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         Scheduler.setAlarm(this); // 다음 알람
@@ -319,19 +325,14 @@ public class WatchService extends Service implements LocationListener {
                     LaunchActivity.forDest(this, pendingRule.dest).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         } else {
+            List<Store.Rule> act = Scheduler.activeNow(this);
             StringBuilder sb = new StringBuilder();
-            for (Store.Rule r : Scheduler.activeNow(this)) {
-                if (sb.length() > 0) sb.append(" / ");
-                sb.append(r.place).append(" → ").append(r.dest).append(" (").append(Store.Rule.hm(r.end)).append("까지)");
+            for (Store.Rule r : act) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append(r.place).append(" → ").append(r.dest).append(" · ").append(Store.Rule.hm(r.end)).append("까지");
             }
-            if (testing) {
-                title = "지도도우미 시험 중 (15초 뒤 실행)";
-            } else if (nearPlace != null) {
-                title = nearPlace + "까지 " + fmtDist(nearDist) + " 남음";
-                sb.insert(0, "도착 반경 " + Math.round(nearRadius) + "m · " + (intervalMs / 1000) + "초마다 확인\n");
-            } else {
-                title = "출근 위치 감시 중 · 위치 찾는 중";
-            }
+            if (testing) title = "지도도우미 시험 중 (15초 뒤 실행)";
+            else title = (act.size() == 1 ? act.get(0).name + " " : "") + "위치 모니터링 중";
             body = sb.length() > 0 ? sb.toString() : "지도도우미";
             content = PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class),
                     PendingIntent.FLAG_IMMUTABLE);
@@ -354,9 +355,7 @@ public class WatchService extends Service implements LocationListener {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setCategory("navigation")
-                .setWhen(startedAt)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
+                .setShowWhen(false)
                 .addExtras(ex)
                 .addAction(new Notification.Action.Builder(null, "오늘은 끄기", stop).build())
                 .build();
