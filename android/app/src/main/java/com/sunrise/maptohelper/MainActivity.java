@@ -216,6 +216,8 @@ public class MainActivity extends BaseActivity {
                 PopupMenu pm = new PopupMenu(this, more);
                 pm.inflate(R.menu.dest);
                 pm.setOnMenuItemClickListener(i -> {
+                    if (i.getItemId() == R.id.action_map) Launcher.openNmap(this, d.hasCoord()
+                            ? Launcher.placeUri(d.lat, d.lng, d.name) : Launcher.searchUri(d.name));
                     if (i.getItemId() == R.id.action_pin) pinShortcut(d.name);
                     else confirmDeleteDest(d.name);
                     return true;

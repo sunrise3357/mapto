@@ -31,6 +31,11 @@ final class Launcher {
                 + "&dname=" + enc(d.name) + "&appname=" + Store.APPNAME);
     }
 
+    /** 네이버지도에서 이 좌표에 핀을 꽂아 보여 준다. */
+    static Uri placeUri(String lat, String lng, String name) {
+        return Uri.parse("nmap://place?lat=" + lat + "&lng=" + lng + "&name=" + enc(name) + "&appname=" + Store.APPNAME);
+    }
+
     static Uri searchUri(String q) {
         return Uri.parse("nmap://search?query=" + enc(q) + "&appname=" + Store.APPNAME);
     }

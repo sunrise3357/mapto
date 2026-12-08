@@ -32,6 +32,7 @@ public class RuleActivity extends BaseActivity {
     private boolean isNew;
     private TextView title, place, dest, start, end;
     private LinearLayout dayRow;
+    private TextView placeMap, placeHint;
     private Slider radius;
     private TextView radiusVal, radiusWarn;
     private final List<TextView> dayViews = new ArrayList<>();
@@ -71,13 +72,15 @@ public class RuleActivity extends BaseActivity {
             rule.days = Store.Rule.WEEKDAYS;
             rule.enabled = true;
             rule.firedDate = "";
-            List<Store.Dest> ds = Store.dests(this);
-            rule.dest = ds.isEmpty() ? "" : ds.get(0).name;
+            rule.dest = ""; // 직접 고르게 (실수로 엉뚱한 목적지가 저장되지 않도록)
         }
         if (b != null && savedRule != null) rule = savedRule; // 화면 재생성 시 편집 내용 유지
 
         title = findViewById(R.id.title);
         place = findViewById(R.id.place);
+        placeMap = findViewById(R.id.placeMap);
+        placeHint = findViewById(R.id.placeHint);
+        placeMap.setOnClickListener(v -> Launcher.openNmap(this, Launcher.placeUri(rule.lat, rule.lng, rule.place)));
         dest = findViewById(R.id.dest);
         start = findViewById(R.id.start);
         end = findViewById(R.id.end);
@@ -120,6 +123,9 @@ public class RuleActivity extends BaseActivity {
         title.setText(rule.name);
         place.setText(rule.place.isEmpty() ? "출발 장소 검색" : rule.place);
         place.setTextColor(getColor(rule.place.isEmpty() ? R.color.n_text3 : R.color.n_text));
+        boolean hasPos = rule.lat != null && !rule.lat.isEmpty();
+        placeMap.setVisibility(hasPos ? View.VISIBLE : View.GONE);
+        placeHint.setVisibility(hasPos ? View.GONE : View.VISIBLE);
         dest.setText(rule.dest.isEmpty() ? "목적지 고르기" : rule.dest);
         dest.setTextColor(getColor(rule.dest.isEmpty() ? R.color.n_text3 : R.color.n_text));
         start.setText(Store.Rule.hm(rule.start));

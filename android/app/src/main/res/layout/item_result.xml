@@ -10,7 +10,8 @@
             </LinearLayout>
             <TextView android:id="@+id/addr" style="@style/N.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" />
         </LinearLayout>
-        <TextView android:id="@+id/pick" style="@style/N.BtnOutline" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp" android:text="선택" android:textSize="14sp" />
+        <TextView android:id="@+id/map" style="@style/N.BtnOutline" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp" android:text="지도" android:textSize="14sp" />
+        <TextView android:id="@+id/pick" style="@style/N.BtnFill" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="6dp" android:text="선택" android:textSize="14sp" />
     </LinearLayout>
     <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="16dp" android:background="@color/n_line" />
 </LinearLayout>

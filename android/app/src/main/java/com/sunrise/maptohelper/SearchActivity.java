@@ -86,6 +86,7 @@ public class SearchActivity extends BaseActivity {
                     View.OnClickListener pick = v -> picked(q, p);
                     row.findViewById(R.id.body).setOnClickListener(pick);
                     row.findViewById(R.id.pick).setOnClickListener(pick);
+                    row.findViewById(R.id.map).setOnClickListener(v -> Launcher.openNmap(this, Launcher.placeUri(p.lat, p.lng, p.name)));
                     results.addView(row);
                 }
             });
