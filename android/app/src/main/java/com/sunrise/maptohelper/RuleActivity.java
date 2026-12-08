@@ -17,6 +17,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.slider.Slider;
 import com.google.android.material.timepicker.MaterialTimePicker;
 import com.google.android.material.timepicker.TimeFormat;
 
@@ -26,12 +27,13 @@ import java.util.List;
 /** 자동 출발 규칙 만들기·고치기 (네이버 길찾기 화면 스타일). */
 public class RuleActivity extends BaseActivity {
 
-    private static final int[] RADII = {150, 300, 500};
 
     private Store.Rule rule;
     private boolean isNew;
     private TextView title, place, dest, start, end;
-    private LinearLayout radiusTabs, dayRow;
+    private LinearLayout dayRow;
+    private Slider radius;
+    private TextView radiusVal, radiusWarn;
     private final List<TextView> dayViews = new ArrayList<>();
 
     private final ActivityResultLauncher<Intent> pickPlace = registerForActivityResult(
@@ -79,7 +81,9 @@ public class RuleActivity extends BaseActivity {
         dest = findViewById(R.id.dest);
         start = findViewById(R.id.start);
         end = findViewById(R.id.end);
-        radiusTabs = findViewById(R.id.radiusTabs);
+        radius = findViewById(R.id.radius);
+        radiusVal = findViewById(R.id.radiusVal);
+        radiusWarn = findViewById(R.id.radiusWarn);
         dayRow = findViewById(R.id.dayRow);
 
         findViewById(R.id.back).setOnClickListener(v -> finish());
@@ -120,13 +124,10 @@ public class RuleActivity extends BaseActivity {
         dest.setTextColor(getColor(rule.dest.isEmpty() ? R.color.n_text3 : R.color.n_text));
         start.setText(Store.Rule.hm(rule.start));
         end.setText(Store.Rule.hm(rule.end));
-        for (int i = 0; i < radiusTabs.getChildCount(); i++) {
-            TextView t = (TextView) radiusTabs.getChildAt(i);
-            boolean on = RADII[i] == rule.radius;
-            t.setTextColor(getColor(on ? R.color.n_text : R.color.n_text3));
-            t.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
-            t.setBackgroundResource(on ? R.drawable.n_tab_on : 0);
-        }
+        rule.radius = Store.Rule.snapRadius(rule.radius);
+        if (radius.getValue() != rule.radius) radius.setValue(rule.radius);
+        radiusVal.setText(rule.radius >= 1000 ? "1km" : rule.radius + "m");
+        radiusWarn.setVisibility(rule.radius <= 200 ? View.VISIBLE : View.GONE);
         for (int i = 0; i < 7; i++) {
             TextView t = dayViews.get(i);
             boolean on = (rule.days & (1 << i)) != 0;
@@ -137,19 +138,11 @@ public class RuleActivity extends BaseActivity {
     }
 
     private void buildRadiusTabs() {
-        if (rule.radius != 150 && rule.radius != 500) rule.radius = 300;
-        for (int r : RADII) {
-            TextView t = new TextView(this);
-            t.setText(r + "m");
-            t.setTextSize(17);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(4), 0, dp(4), 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
-            lp.setMarginStart(dp(4));
-            lp.setMarginEnd(dp(10));
-            t.setOnClickListener(v -> { rule.radius = r; bind(); });
-            radiusTabs.addView(t, lp);
-        }
+        rule.radius = Store.Rule.snapRadius(rule.radius);
+        radius.setValue(rule.radius);
+        radius.addOnChangeListener((sl, value, fromUser) -> {
+            if (fromUser) { rule.radius = Math.round(value); bind(); }
+        });
     }
 
     private void buildDays() {

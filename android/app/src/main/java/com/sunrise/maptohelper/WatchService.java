@@ -73,7 +73,7 @@ public class WatchService extends Service implements LocationListener {
         c.startForegroundService(new Intent(c, WatchService.class).setAction(ACT_TEST).putExtra("rule", ruleId));
     }
 
-    /** 네이버지도 안내가 시작됨: 오늘 감시를 끝내고 지도도우미 알림을 모두 지운다. */
+    /** 네이버지도 안내가 시작됨: 오늘 감시를 끝내고 출퇴근도우미 알림을 모두 지운다. */
     static void guidanceStarted(Context c, String why) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(NID_FIRE);
@@ -84,7 +84,7 @@ public class WatchService extends Service implements LocationListener {
         for (Store.Rule r : Scheduler.activeNow(s)) ids.add(r.id);
         if (!ids.isEmpty()) {
             List<Store.Rule> all = Store.rules(s);
-            for (Store.Rule r : all) if (ids.contains(r.id)) r.firedDate = today;
+            for (Store.Rule r : all) if (ids.contains(r.id)) { r.firedDate = today; r.firedHow = ""; }
             Store.saveRules(s, all);
         }
         s.finish("안내 시작됨 (" + why + ")");
@@ -125,7 +125,7 @@ public class WatchService extends Service implements LocationListener {
             java.util.Set<String> ids = new java.util.HashSet<>();
             for (Store.Rule r : Scheduler.activeNow(this)) ids.add(r.id);
             List<Store.Rule> all = Store.rules(this);
-            for (Store.Rule r : all) if (ids.contains(r.id)) r.firedDate = today;
+            for (Store.Rule r : all) if (ids.contains(r.id)) { r.firedDate = today; r.firedHow = "off"; }
             Store.saveRules(this, all);
             finish("오늘은 끄기");
             return START_NOT_STICKY;
@@ -171,19 +171,31 @@ public class WatchService extends Service implements LocationListener {
         }
     }
 
-    // 거리별 확인 간격 (설정 → 위치 확인 간격): 멀면 드물게, 가까우면 자주
+    // 거리별 확인 간격 (설정 → 위치 확인 간격): 멀면 드물게, 가까우면 자주.
+    // 기준은 화면에 보이는 것과 같은 '출발 장소(역) 중심까지 거리'.
     private long intervalMs;
+    private boolean highAcc;
 
     private long intervalFor(float meters) { return Store.intervalMs(this, meters); }
+    private boolean nearTier(float meters) { return meters <= Store.nearKm(this) * 1000; }
 
-    /** 위치 요청을 주어진 간격으로 (다시) 등록한다. 같은 간격이면 그대로 둔다. */
-    private boolean requestUpdates(long ms) throws SecurityException {
+    private boolean requestUpdates(long ms) throws SecurityException { return requestUpdates(ms, false); }
+
+    /**
+     * 위치 요청을 주어진 간격·정확도로 (다시) 등록한다. 같으면 그대로 둔다.
+     * 같은 리스너로 다시 요청하면 기존 요청이 교체되므로 먼저 지우지 않는다 (지우면 첫 위치를 다시 기다리느라 멈춘 것처럼 보임).
+     */
+    private boolean requestUpdates(long ms, boolean high) throws SecurityException {
         if (lm == null) return false;
-        if (ms == intervalMs) return true;
-        lm.removeUpdates(this);
+        if (ms == intervalMs && high == highAcc) return true;
         boolean any = false;
         if (Build.VERSION.SDK_INT >= 31 && lm.hasProvider(LocationManager.FUSED_PROVIDER)) {
-            lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, ms, 0, this, Looper.getMainLooper());
+            android.location.LocationRequest req = new android.location.LocationRequest.Builder(ms)
+                    .setQuality(high ? android.location.LocationRequest.QUALITY_HIGH_ACCURACY
+                            : android.location.LocationRequest.QUALITY_BALANCED_POWER_ACCURACY)
+                    .setMinUpdateIntervalMillis(Math.min(ms, 5000))
+                    .build();
+            lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, req, getMainExecutor(), this);
             any = true;
         } else {
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
@@ -194,8 +206,9 @@ public class WatchService extends Service implements LocationListener {
             }
         }
         if (any) {
-            if (intervalMs != 0) Store.log(this, "확인 간격 " + (ms / 1000) + "초로 변경");
+            if (intervalMs != 0) Store.log(this, "확인 간격 " + (ms / 1000) + "초" + (high ? " (높은 정확도)" : "") + "로 변경");
             intervalMs = ms;
+            highAcc = high;
         }
         return any;
     }
@@ -207,6 +220,7 @@ public class WatchService extends Service implements LocationListener {
         if (active.isEmpty()) { finish("시간대 끝"); return; }
         long now = System.currentTimeMillis();
         float nearest = Float.MAX_VALUE;
+        float nearestCenter = Float.MAX_VALUE; // 확인 간격 기준 (역 중심까지)
         nearPlace = null;
         for (Store.Rule r : active) {
             float[] d = new float[1];
@@ -217,6 +231,7 @@ public class WatchService extends Service implements LocationListener {
             if (now - lastDistLog > 60_000) {
                 Store.log(this, r.place + "까지 " + Math.round(d[0]) + "m (정확도 " + Math.round(loc.getAccuracy()) + "m)");
             }
+            nearestCenter = Math.min(nearestCenter, d[0]);
             if (d[0] <= r.radius) {
                 fire(r, false);
                 break;
@@ -232,7 +247,7 @@ public class WatchService extends Service implements LocationListener {
         if (pendingRule != null) return;
         if (Scheduler.activeNow(this).isEmpty()) { finish("오늘 할 일 끝"); return; }
         if (nearest != Float.MAX_VALUE) {
-            try { requestUpdates(intervalFor(nearest)); } catch (SecurityException e) { finish("위치 권한 없음"); return; }
+            try { requestUpdates(intervalFor(nearestCenter), nearTier(nearestCenter)); } catch (SecurityException e) { finish("위치 권한 없음"); return; }
         }
         // 남은 거리는 알림이 아니라 홈 화면 상태 카드에만 보여 준다 (알림은 고정 문구).
         if (nearPlace != null) {
@@ -245,7 +260,7 @@ public class WatchService extends Service implements LocationListener {
     private void fire(Store.Rule r, boolean test) {
         if (!test) {
             List<Store.Rule> all = Store.rules(this);
-            for (Store.Rule x : all) if (x.id.equals(r.id)) x.firedDate = Store.today();
+            for (Store.Rule x : all) if (x.id.equals(r.id)) { x.firedDate = Store.today(); x.firedHow = ""; }
             Store.saveRules(this, all);
         }
         Store.log(this, (test ? "[시험] " : "") + r.place + " 도착 → " + r.dest + " 길안내 열기");
@@ -256,6 +271,7 @@ public class WatchService extends Service implements LocationListener {
         livePendingDest = r.dest;
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
         intervalMs = 0;
+        highAcc = false;
         h.removeCallbacks(minuteCheck);
         h.removeCallbacks(fireTimeout);
         h.postDelayed(fireTimeout, FIRE_ARM_MS);
@@ -282,6 +298,7 @@ public class WatchService extends Service implements LocationListener {
         h.removeCallbacksAndMessages(null);
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
         intervalMs = 0;
+        highAcc = false;
         running = false;
         pendingRule = null;
         testing = false;
@@ -335,9 +352,9 @@ public class WatchService extends Service implements LocationListener {
                 if (sb.length() > 0) sb.append("\n");
                 sb.append(r.place).append(" → ").append(r.dest).append(" · ").append(Store.Rule.hm(r.end)).append("까지");
             }
-            if (testing) title = "지도도우미 시험 중 (15초 뒤 실행)";
+            if (testing) title = "출퇴근도우미 시험 중 (15초 뒤 실행)";
             else title = (act.size() == 1 ? act.get(0).name + " " : "") + "위치 모니터링 중";
-            body = sb.length() > 0 ? sb.toString() : "지도도우미";
+            body = sb.length() > 0 ? sb.toString() : "출퇴근도우미";
             content = PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class),
                     PendingIntent.FLAG_IMMUTABLE);
         }

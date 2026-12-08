@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 지도도우미로 목적지를 연 직후(약 1분)에만 동작한다.
+ * 출퇴근도우미로 목적지를 연 직후(약 1분)에만 동작한다.
  * 네이버지도 화면에서 설정된 글자(기본 '안내시작')의 버튼을 찾아 대신 누른다.
  */
 public class NaviService extends AccessibilityService {
@@ -144,7 +144,7 @@ public class NaviService extends AccessibilityService {
         if (i + 1 >= total) {
             Store.disarm(this);
             h.removeCallbacks(tick);
-            Toast.makeText(this, "지도도우미: 안내를 시작했습니다", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "출퇴근도우미: 안내를 시작했습니다", Toast.LENGTH_SHORT).show();
             WatchService.guidanceStarted(this, "안내시작 누름");
         } else {
             Store.nextStep(this, i + 1);

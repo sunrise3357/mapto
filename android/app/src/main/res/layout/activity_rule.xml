@@ -37,9 +37,26 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- 반경: 밑줄 탭 -->
-            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="18dp" android:text="도착 반경" />
-            <LinearLayout android:id="@+id/radiusTabs" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="44dp" android:paddingStart="12dp" android:paddingEnd="12dp" />
+            <!-- 반경: 100m ~ 1km 슬라이더 (100m 단계) -->
+            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="18dp" android:gravity="center_vertical">
+                <TextView style="@style/N.FieldLabel" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="도착 반경" />
+                <TextView android:id="@+id/radiusVal" style="@style/N.Body" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:textColor="@color/n_blue" android:textSize="18sp" android:textStyle="bold" />
+            </LinearLayout>
+            <com.google.android.material.slider.Slider android:id="@+id/radius" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:contentDescription="도착 반경"
+                android:valueFrom="100" android:valueTo="1000" android:stepSize="100" android:value="300"
+                app:labelBehavior="gone" app:tickVisible="true" />
+            <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="16dp" android:layout_marginEnd="16dp">
+                <TextView style="@style/N.Hint" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="100m" android:textSize="12sp" />
+                <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1km" android:textSize="12sp" />
+            </LinearLayout>
+            <TextView android:id="@+id/radiusWarn" style="@style/N.Hint" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/n_red"
+                android:text="지하역은 위치 오차가 커서 안 걸릴 수 있어요 (300m 이상 권장)" android:visibility="gone" />
+            <View android:layout_width="match_parent" android:layout_height="12dp" />
             <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/n_line" />
 
             <!-- 시간: 크게, 누르면 시계 -->

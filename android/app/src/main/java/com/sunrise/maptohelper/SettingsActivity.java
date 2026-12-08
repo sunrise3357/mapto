@@ -49,7 +49,7 @@ public class SettingsActivity extends BaseActivity {
 
         section("자동 안내시작");
         boolean acc = Perms.accessibility(this);
-        row("접근성 서비스", acc ? null : "‘지도도우미 자동 안내시작’을 켜야 버튼을 대신 눌러요",
+        row("접근성 서비스", acc ? null : "‘출퇴근도우미 자동 안내시작’을 켜야 버튼을 대신 눌러요",
                 acc ? "켜짐 ›" : "꺼짐 ›", acc,
                 v -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         toggle("목적지를 열면 자동으로 누르기", null, Store.autoStart(this), on -> Store.setAutoStart(this, on));
@@ -81,7 +81,7 @@ public class SettingsActivity extends BaseActivity {
         row("기록 보기", null, "›", true, v -> showLog());
 
         TextView ver = new TextView(this);
-        try { ver.setText("지도도우미 " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) {}
+        try { ver.setText("출퇴근도우미 " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) {}
         ver.setTextSize(12);
         ver.setTextColor(getColor(R.color.n_text3));
         ver.setPadding(dp(16), dp(16), dp(16), 0);
@@ -223,7 +223,7 @@ public class SettingsActivity extends BaseActivity {
         build();
         boolean ok = res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
         if (code == 10 && ok) askLocation();
-        if (code == 11 && !ok) toast("설정 → 애플리케이션 → 지도도우미 → 권한 → 위치 → ‘항상 허용’");
+        if (code == 11 && !ok) toast("설정 → 애플리케이션 → 출퇴근도우미 → 권한 → 위치 → ‘항상 허용’");
         Scheduler.schedule(this);
     }
 
@@ -260,7 +260,7 @@ public class SettingsActivity extends BaseActivity {
                 .setTitle("기록")
                 .setView(sv)
                 .setPositiveButton("복사", (x, y) -> {
-                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("지도도우미 기록", log));
+                    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("출퇴근도우미 기록", log));
                     toast("복사했습니다");
                 })
                 .setNeutralButton("지우기", (x, y) -> { Store.clearLog(this); toast("지웠습니다"); })

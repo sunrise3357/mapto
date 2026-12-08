@@ -36,6 +36,7 @@ public class MainActivity extends BaseActivity {
     private final Runnable refresher = new Runnable() {
         @Override public void run() {
             refreshStatus();
+            refreshRulesIfChanged(); // 상태 카드와 규칙 목록이 어긋나지 않게
             h.postDelayed(this, 3000);
         }
     };
@@ -123,7 +124,7 @@ public class MainActivity extends BaseActivity {
             // 도착 → 길안내 여는 중
             stLabel.setText("도착했어요");
             show(true, "길안내 여는 중", "");
-            stSub.setText(pending + " · 잠금을 풀면 안내시작을 눌러요");
+            setSub(pending + " · 잠금을 풀면 안내시작을 눌러요");
             routeOf(active.isEmpty() ? null : active.get(0));
         } else if (WatchService.running) {
             Store.Rule r = active.isEmpty() ? null : active.get(0);
@@ -131,11 +132,11 @@ public class MainActivity extends BaseActivity {
             float d = WatchService.liveDist;
             if (d < 0) {
                 show(true, "…", "");
-                stSub.setText("위치 찾는 중" + (r != null ? " · " + Store.Rule.hm(r.end) + "까지" : ""));
+                setSub("위치 찾는 중" + (r != null ? " · " + Store.Rule.hm(r.end) + "까지" : ""));
             } else {
                 if (d >= 1000) show(true, String.format(Locale.KOREA, "%.1f", d / 1000f), "km 남음");
                 else show(true, String.valueOf(Math.round(d)), "m 남음");
-                stSub.setText((r != null ? Store.Rule.hm(r.end) + "까지 · " : "") + WatchService.liveIntervalSec + "초마다 확인");
+                setSub((r != null ? Store.Rule.hm(r.end) + "까지 · " : "") + WatchService.liveIntervalSec + "초마다 확인");
             }
             routeOf(r);
         } else if (anyRule()) {
@@ -144,7 +145,7 @@ public class MainActivity extends BaseActivity {
             stLabel.setText("다음 자동 출발");
             if (at > 0 && r != null) {
                 show(true, Store.Rule.hm(r.start), Scheduler.dayText(at));
-                stSub.setText(r.name + " · " + Store.Rule.hm(r.end) + "까지 모니터링");
+                setSub(r.name + " · " + Store.Rule.hm(r.end) + "까지 모니터링");
             } else {
                 show(false, null, null);
                 stSub.setText("예정된 모니터링이 없어요");
@@ -158,8 +159,23 @@ public class MainActivity extends BaseActivity {
         }
     }
 
+    /** 큰 숫자 오른쪽 보조 문구: 한 줄에 안 들어가면 글자 중간이 아니라 ' · '에서 나눈다. */
+    private void setSub(String t) {
+        stSub.setText(t);
+        if (stBigRow.getVisibility() != View.VISIBLE || !t.contains(" · ")) return;
+        View row = (View) stSub.getParent();
+        int w = row.getWidth();
+        if (w == 0) { stSub.post(() -> setSub(t)); return; }
+        stBigRow.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int avail = w - row.getPaddingLeft() - row.getPaddingRight() - stBigRow.getMeasuredWidth() - dp(12);
+        if (stSub.getPaint().measureText(t) > avail) stSub.setText(t.replace(" · ", "\n"));
+    }
+
     private void show(boolean big, String num, String unit) {
         stBigRow.setVisibility(big ? View.VISIBLE : View.GONE);
+        // 큰 숫자가 있으면 보조 문구는 오른쪽 정렬, 없으면 왼쪽부터 전체 폭
+        stSub.setGravity(big ? android.view.Gravity.END : android.view.Gravity.START);
+        ((LinearLayout.LayoutParams) stSub.getLayoutParams()).setMarginStart(big ? dp(12) : 0);
         if (big) {
             stBig.setText(num);
             stUnit.setText(unit);
@@ -235,7 +251,20 @@ public class MainActivity extends BaseActivity {
     }
 
     // ------------------------------------------------------------------ 자동 출발
+    private String ruleSig = "";
+
+    private String ruleSignature() {
+        StringBuilder b = new StringBuilder(Store.today());
+        for (Store.Rule r : Store.rules(this)) b.append('|').append(r.id).append(r.firedDate).append(r.firedHow).append(r.enabled);
+        return b.toString();
+    }
+
+    private void refreshRulesIfChanged() {
+        if (!ruleSignature().equals(ruleSig)) refreshRules();
+    }
+
     private void refreshRules() {
+        ruleSig = ruleSignature();
         ruleList.removeAllViews();
         List<Store.Rule> rules = Store.rules(this);
         if (rules.isEmpty()) {
@@ -252,8 +281,21 @@ public class MainActivity extends BaseActivity {
             first = false;
             boolean done = today.equals(r.firedDate);
             TextView label = v.findViewById(R.id.label);
-            label.setText(r.name + (done ? " · 오늘 실행 완료" : !r.enabled ? " · 꺼짐" : ""));
+            boolean off = done && "off".equals(r.firedHow);
+            label.setText(r.name + (done ? (off ? " · 오늘 끔" : " · 오늘 실행 완료") : !r.enabled ? " · 꺼짐" : ""));
             label.setTextColor(done || !r.enabled ? gray : blue);
+            TextView again = v.findViewById(R.id.again);
+            again.setVisibility(done && r.enabled ? View.VISIBLE : View.GONE);
+            again.setOnClickListener(x -> {
+                // 오늘 상태를 풀고, 지금 시간대 안이면 바로 모니터링 시작
+                r.firedDate = "";
+                r.firedHow = "";
+                Store.putRule(this, r);
+                Scheduler.schedule(this);
+                Toast.makeText(this, Scheduler.activeNow(this).isEmpty() ? r.name + " 다시 켰어요" : r.name + " 모니터링을 시작해요", Toast.LENGTH_SHORT).show();
+                refreshRules();
+                refreshStatus();
+            });
             ((TextView) v.findViewById(R.id.time)).setText(Store.Rule.hm(r.start) + " - " + Store.Rule.hm(r.end));
 
             // 요일: 켜진 날 파랑 굵게, 나머지 회색 + 반경
@@ -266,7 +308,7 @@ public class MainActivity extends BaseActivity {
                 if (on) sb.setSpan(new StyleSpan(Typeface.BOLD), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             int s = sb.length();
-            sb.append("  |  반경 ").append(String.valueOf(r.radius)).append("m");
+            sb.append("  |  반경 ").append(r.radius >= 1000 ? "1km" : r.radius + "m");
             sb.setSpan(new ForegroundColorSpan(text2), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             ((TextView) v.findViewById(R.id.days)).setText(sb);
 

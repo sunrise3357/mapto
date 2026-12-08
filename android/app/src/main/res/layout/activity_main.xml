@@ -7,7 +7,7 @@
     <!-- 헤더 -->
     <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical"
         android:paddingStart="16dp" android:paddingEnd="4dp">
-        <TextView style="@style/N.AppTitle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="지도도우미" />
+        <TextView style="@style/N.AppTitle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/app_name" />
         <ImageButton android:id="@+id/settings" android:layout_width="48dp" android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="설정"
             android:src="@drawable/ic_settings" app:tint="@color/n_text" />
@@ -38,13 +38,16 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <LinearLayout android:id="@+id/stBigRow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="bottom">
-                    <TextView android:id="@+id/stBig" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                    <TextView android:id="@+id/stUnit" style="@style/N.Body" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp" android:layout_marginBottom="3dp" android:textSize="18sp" />
+                <!-- 큰 숫자 + 오른쪽에 보조 문구 (폭이 모자라면 오른쪽에서 두 줄) -->
+                <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="bottom">
+                    <LinearLayout android:id="@+id/stBigRow" android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="bottom">
+                        <TextView android:id="@+id/stBig" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                        <TextView android:id="@+id/stUnit" style="@style/N.Body" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginStart="3dp" android:layout_marginBottom="3dp" android:textSize="18sp" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/stSub" style="@style/N.Sub" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_marginStart="12dp" android:layout_marginBottom="4dp" android:gravity="end" android:textSize="14sp" />
                 </LinearLayout>
-                <TextView android:id="@+id/stSub" style="@style/N.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp" android:textSize="15sp" />
 
                 <LinearLayout android:id="@+id/stRoute" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="10dp"
                     android:background="@drawable/n_box" android:gravity="center_vertical" android:paddingStart="14dp" android:paddingEnd="14dp">

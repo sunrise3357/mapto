@@ -169,6 +169,7 @@ final class Store {
     // ---------- 위치 자동 출발 규칙 ----------
     static final class Rule {
         String id, name, place, lat, lng, dest, firedDate;
+        String firedHow = ""; // "off": 알림에서 오늘은 끄기, 그 외: 실행 완료
         int radius, start, end; // start/end: 0시부터 분
         int days;               // 요일 비트: 월=1, 화=2, 수=4, 목=8, 금=16, 토=32, 일=64
         boolean enabled;
@@ -178,7 +179,7 @@ final class Store {
 
         JSONObject json() throws Exception {
             return new JSONObject().put("id", id).put("name", name).put("place", place).put("lat", lat).put("lng", lng)
-                    .put("dest", dest).put("firedDate", firedDate == null ? "" : firedDate)
+                    .put("dest", dest).put("firedDate", firedDate == null ? "" : firedDate).put("firedHow", firedHow == null ? "" : firedHow)
                     .put("radius", radius).put("start", start).put("end", end)
                     .put("days", days).put("enabled", enabled);
         }
@@ -188,8 +189,8 @@ final class Store {
             r.id = o.optString("id"); r.name = o.optString("name", "출근");
             r.place = o.optString("place");
             r.lat = o.optString("lat"); r.lng = o.optString("lng");
-            r.dest = o.optString("dest"); r.firedDate = o.optString("firedDate");
-            r.radius = o.optInt("radius", 300); r.start = o.optInt("start", 420); r.end = o.optInt("end", 480);
+            r.dest = o.optString("dest"); r.firedDate = o.optString("firedDate"); r.firedHow = o.optString("firedHow");
+            r.radius = snapRadius(o.optInt("radius", 300)); r.start = o.optInt("start", 420); r.end = o.optInt("end", 480);
             // 예전 '평일만' 설정을 요일 비트로 옮김
             r.days = o.has("days") ? o.optInt("days", WEEKDAYS) : (o.optBoolean("weekdays", true) ? WEEKDAYS : EVERYDAY);
             r.enabled = o.optBoolean("enabled", true);
@@ -208,6 +209,12 @@ final class Store {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < 7; i++) if ((days & (1 << i)) != 0) sb.append(sb.length() > 0 ? " " : "").append(DAY_NAMES[i]);
             return sb.length() > 0 ? sb.toString() : "요일 없음";
+        }
+
+        /** 100m ~ 1km, 100m 단계. 예전 150m는 200m로 올림. */
+        static int snapRadius(int r) {
+            int v = (int) Math.ceil(r / 100.0) * 100;
+            return Math.max(100, Math.min(1000, v));
         }
 
         String route() { return place + " " + radius + "m → " + dest; }
