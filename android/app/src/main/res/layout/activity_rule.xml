@@ -43,13 +43,17 @@
             <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="18dp" android:gravity="center_vertical">
                 <TextView style="@style/N.FieldLabel" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="도착 반경" />
-                <TextView android:id="@+id/radiusVal" style="@style/N.Body" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                <TextView android:id="@+id/radiusMinus" style="@style/N.BtnOutline" android:layout_width="36dp" android:layout_height="32dp" android:text="−" android:textSize="18sp"
+                    android:paddingStart="0dp" android:paddingEnd="0dp" android:contentDescription="50m 줄이기" />
+                <TextView android:id="@+id/radiusVal" style="@style/N.Body" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="64dp" android:gravity="center"
                     android:textColor="@color/n_blue" android:textSize="18sp" android:textStyle="bold" />
+                <TextView android:id="@+id/radiusPlus" style="@style/N.BtnOutline" android:layout_width="36dp" android:layout_height="32dp" android:text="+" android:textSize="18sp"
+                    android:paddingStart="0dp" android:paddingEnd="0dp" android:contentDescription="50m 늘리기" />
             </LinearLayout>
             <com.google.android.material.slider.Slider android:id="@+id/radius" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginStart="4dp" android:layout_marginEnd="4dp" android:contentDescription="도착 반경"
-                android:valueFrom="100" android:valueTo="1000" android:stepSize="100" android:value="300"
-                app:labelBehavior="gone" app:tickVisible="true" />
+                android:valueFrom="100" android:valueTo="1000" android:stepSize="50" android:value="300"
+                app:labelBehavior="gone" app:tickVisible="false" />
             <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginStart="16dp" android:layout_marginEnd="16dp">
                 <TextView style="@style/N.Hint" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="100m" android:textSize="12sp" />
@@ -65,10 +69,20 @@
             <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="16dp" android:text="시간" />
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/start" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground" android:padding="4dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+                    android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_blue" android:textSize="32sp" />
                 <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:text="-" android:textSize="26sp" />
                 <TextView android:id="@+id/end" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground" android:padding="4dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+                    android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+            </LinearLayout>
+
+            <!-- 누른 시각 바로 아래에 펼쳐지는 휠 (24시간, 5분 단위) -->
+            <LinearLayout android:id="@+id/wheelBox" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="6dp" android:background="@drawable/n_box"
+                android:gravity="center" android:visibility="gone">
+                <com.sunrise.maptohelper.Wheel android:id="@+id/wheelH" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="시" />
+                <TextView style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_marginEnd="10dp"
+                    android:text=":" android:textSize="30sp" />
+                <com.sunrise.maptohelper.Wheel android:id="@+id/wheelM" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="분" />
             </LinearLayout>
 
             <!-- 요일: 동그라미 -->

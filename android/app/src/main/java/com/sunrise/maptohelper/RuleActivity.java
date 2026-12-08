@@ -18,8 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.slider.Slider;
-import com.google.android.material.timepicker.MaterialTimePicker;
-import com.google.android.material.timepicker.TimeFormat;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -97,8 +95,11 @@ public class RuleActivity extends BaseActivity {
         findViewById(R.id.placeRow).setOnClickListener(v -> pickPlace.launch(new Intent(this, SearchActivity.class)
                 .putExtra(SearchActivity.MODE, SearchActivity.MODE_START).putExtra(SearchActivity.QUERY, rule.place)));
         findViewById(R.id.destRow).setOnClickListener(v -> chooseDest());
-        start.setOnClickListener(v -> pickTime(true));
-        end.setOnClickListener(v -> pickTime(false));
+        start.setOnClickListener(v -> openWheel(editing == 1 ? 0 : 1));
+        end.setOnClickListener(v -> openWheel(editing == 2 ? 0 : 2));
+        setupWheels();
+        findViewById(R.id.radiusMinus).setOnClickListener(v -> { rule.radius = Store.Rule.snapRadius(rule.radius - 50); bind(); });
+        findViewById(R.id.radiusPlus).setOnClickListener(v -> { rule.radius = Store.Rule.snapRadius(rule.radius + 50); bind(); });
 
         buildRadiusTabs();
         buildDays();
@@ -130,6 +131,8 @@ public class RuleActivity extends BaseActivity {
         dest.setTextColor(getColor(rule.dest.isEmpty() ? R.color.n_text3 : R.color.n_text));
         start.setText(Store.Rule.hm(rule.start));
         end.setText(Store.Rule.hm(rule.end));
+        start.setBackgroundResource(editing == 1 ? R.drawable.n_time_sel : 0);
+        end.setBackgroundResource(editing == 2 ? R.drawable.n_time_sel : 0);
         rule.radius = Store.Rule.snapRadius(rule.radius);
         if (radius.getValue() != rule.radius) radius.setValue(rule.radius);
         radiusVal.setText(rule.radius >= 1000 ? "1km" : rule.radius + "m");
@@ -219,20 +222,67 @@ public class RuleActivity extends BaseActivity {
                 .show();
     }
 
-    private void pickTime(boolean isStart) {
-        int m = isStart ? rule.start : rule.end;
-        MaterialTimePicker p = new MaterialTimePicker.Builder()
-                .setTimeFormat(TimeFormat.CLOCK_24H)
-                .setHour(m / 60)
-                .setMinute(m % 60)
-                .setTitleText(isStart ? "모니터링 시작" : "모니터링 끝")
-                .build();
-        p.addOnPositiveButtonClickListener(v -> {
-            int nm = p.getHour() * 60 + p.getMinute();
-            if (isStart) rule.start = nm; else rule.end = nm;
-            bind();
-        });
-        p.show(getSupportFragmentManager(), "time");
+    // ------------------------------------------------------------------ 시간 휠
+    private int editing;     // 0: 접힘, 1: 시작, 2: 끝
+    private int keepLen;     // 시작을 바꿀 때 유지할 길이(분)
+    private Wheel wheelH, wheelM;
+    private static final int LAST = 23 * 60 + 55;
+
+    private void setupWheels() {
+        wheelH = findViewById(R.id.wheelH);
+        wheelM = findViewById(R.id.wheelM);
+        String[] hs = new String[24], ms = new String[12];
+        for (int i = 0; i < 24; i++) hs[i] = String.format(java.util.Locale.KOREA, "%02d", i);
+        for (int i = 0; i < 12; i++) ms[i] = String.format(java.util.Locale.KOREA, "%02d", i * 5);
+        wheelH.setItems(hs);
+        wheelM.setItems(ms);
+        Wheel.OnChange ch = i -> onWheel();
+        wheelH.setOnChange(ch);
+        wheelM.setOnChange(ch);
+    }
+
+    private void openWheel(int which) {
+        editing = which;
+        View box = findViewById(R.id.wheelBox);
+        box.setVisibility(which == 0 ? View.GONE : View.VISIBLE);
+        if (which != 0) {
+            int m = which == 1 ? rule.start : rule.end;
+            keepLen = rule.end - rule.start;
+            if (keepLen <= 0) keepLen = 60;
+            wheelH.setIndex(m / 60);
+            wheelM.setIndex(Math.round((m % 60) / 5f) % 12);
+        }
+        bind();
+    }
+
+    /** 휠이 펼쳐진 채로 다른 곳을 누르면 접는다 (누른 동작은 그대로 전달). */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (editing != 0 && e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN
+                && !hit(findViewById(R.id.wheelBox), e) && !hit(start, e) && !hit(end, e)) {
+            openWheel(0);
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private static boolean hit(View v, android.view.MotionEvent e) {
+        if (v == null || v.getVisibility() != View.VISIBLE) return false;
+        int[] p = new int[2];
+        v.getLocationOnScreen(p);
+        float x = e.getRawX(), y = e.getRawY();
+        return x >= p[0] && x < p[0] + v.getWidth() && y >= p[1] && y < p[1] + v.getHeight();
+    }
+
+    private void onWheel() {
+        int t = wheelH.index() * 60 + wheelM.index() * 5;
+        if (editing == 1) {
+            // 시작을 바꾸면 끝이 같은 길이만큼 따라감 (새 규칙은 1시간), 23:55에서 멈춤
+            rule.start = t;
+            rule.end = Math.min(t + keepLen, LAST);
+        } else if (editing == 2) {
+            rule.end = t;
+        }
+        bind();
     }
 
     // ------------------------------------------------------------------ 저장

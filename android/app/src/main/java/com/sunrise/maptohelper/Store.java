@@ -211,9 +211,9 @@ final class Store {
             return sb.length() > 0 ? sb.toString() : "요일 없음";
         }
 
-        /** 100m ~ 1km, 100m 단계. 예전 150m는 200m로 올림. */
+        /** 100m ~ 1km, 50m 단계. */
         static int snapRadius(int r) {
-            int v = (int) Math.ceil(r / 100.0) * 100;
+            int v = (int) Math.round(r / 50.0) * 50;
             return Math.max(100, Math.min(1000, v));
         }
 
