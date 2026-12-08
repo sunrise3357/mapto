@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/n_bg" android:fitsSystemWindows="true" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_margin="12dp" android:background="@drawable/n_box"
+        android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        <ImageButton android:id="@+id/back" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="뒤로" android:src="@drawable/ic_back" app:tint="@color/n_text" />
+        <View android:id="@+id/dot" android:layout_width="12dp" android:layout_height="12dp" android:layout_marginStart="2dp" android:background="@drawable/n_dot_green" />
+        <EditText android:id="@+id/query" style="@style/N.Body" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:background="@null" android:imeOptions="actionSearch" android:importantForAutofill="no"
+            android:inputType="text" android:maxLines="1" android:textColorHint="@color/n_text3" />
+        <ImageButton android:id="@+id/clear" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="지우기" android:src="@drawable/ic_close" app:tint="@color/n_text3" />
+    </LinearLayout>
+    <TextView android:id="@+id/caption" style="@style/N.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginBottom="4dp" />
+    <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:indeterminate="true" android:visibility="gone" />
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:id="@+id/results" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

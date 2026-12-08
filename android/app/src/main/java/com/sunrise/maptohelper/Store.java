@@ -119,6 +119,37 @@ final class Store {
         return out.toArray(new String[0][]);
     }
 
+    // ---------- 화면: 글자 크기 ----------
+    static final String[] FONT_NAMES = {"더 작게", "작게", "보통", "크게", "더 크게"};
+    static final float[] FONT_SCALES = {0.85f, 0.92f, 1.0f, 1.1f, 1.2f};
+    static int fontLevel(Context c) { return Math.max(0, Math.min(4, p(c).getInt("fontLevel", 2))); }
+    static void setFontLevel(Context c, int v) { p(c).edit().putInt("fontLevel", v).apply(); }
+
+    // ---------- 위치 확인 간격 (모든 규칙 공통) ----------
+    static final float DEF_FAR_KM = 3f, DEF_NEAR_KM = 1f;
+    static final int DEF_SEC_FAR = 60, DEF_SEC_MID = 20, DEF_SEC_NEAR = 10, MIN_SEC = 5;
+    static float farKm(Context c) { return p(c).getFloat("farKm", DEF_FAR_KM); }
+    static float nearKm(Context c) { return p(c).getFloat("nearKm", DEF_NEAR_KM); }
+    static int secFar(Context c) { return p(c).getInt("secFar", DEF_SEC_FAR); }
+    static int secMid(Context c) { return p(c).getInt("secMid", DEF_SEC_MID); }
+    static int secNear(Context c) { return p(c).getInt("secNear", DEF_SEC_NEAR); }
+    static void setIntervals(Context c, float far, float near, int sf, int sm, int sn) {
+        p(c).edit().putFloat("farKm", far).putFloat("nearKm", near)
+                .putInt("secFar", sf).putInt("secMid", sm).putInt("secNear", sn).apply();
+    }
+    /** 남은 거리(m)에 맞는 확인 간격(ms) */
+    static long intervalMs(Context c, float meters) {
+        int sec = meters > farKm(c) * 1000 ? secFar(c) : meters > nearKm(c) * 1000 ? secMid(c) : secNear(c);
+        return Math.max(MIN_SEC, sec) * 1000L;
+    }
+    static String km(float v) {
+        return v == Math.round(v) ? String.valueOf(Math.round(v)) : String.valueOf(v);
+    }
+    static String intervalSummary(Context c) {
+        return km(farKm(c)) + "km 넘게 " + secFar(c) + "초 · " + km(nearKm(c)) + "~" + km(farKm(c)) + "km " + secMid(c)
+                + "초 · " + km(nearKm(c)) + "km 이내 " + secNear(c) + "초";
+    }
+
     // ---------- 자동 안내시작 대기 ----------
     static void arm(Context c) { arm(c, ARM_MS); }
     static void arm(Context c, long ms) {

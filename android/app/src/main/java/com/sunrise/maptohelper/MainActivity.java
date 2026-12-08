@@ -3,39 +3,35 @@ package com.sunrise.maptohelper;
 import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
+import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
-import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-
-import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.List;
+import java.util.Locale;
 
-/** 홈: 매일 쓰는 것만 (상태, 목적지, 자동 출발). 설정은 SettingsActivity. */
-public class MainActivity extends AppCompatActivity {
+/** 홈: 상태, 목적지, 자동 출발. 설정은 SettingsActivity. */
+public class MainActivity extends BaseActivity {
 
-    private LinearLayout destList, ruleList;
-    private MaterialCardView banner;
-    private TextView bannerText, statusAuto, statusWatchTitle, statusWatch;
-    private Button bannerAction;
+    private LinearLayout destList, ruleList, banner, stRoute, stBigRow;
+    private TextView bannerText, bannerAction, stLabel, stBig, stUnit, stSub, stFrom, stTo, autoText;
+    private View autoDot;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable refresher = new Runnable() {
         @Override public void run() {
@@ -48,21 +44,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
-        MaterialToolbar tb = findViewById(R.id.toolbar);
-        tb.inflateMenu(R.menu.main);
-        tb.setOnMenuItemClickListener(i -> {
-            startActivity(new Intent(this, SettingsActivity.class));
-            return true;
-        });
         destList = findViewById(R.id.destList);
         ruleList = findViewById(R.id.ruleList);
         banner = findViewById(R.id.banner);
         bannerText = findViewById(R.id.bannerText);
         bannerAction = findViewById(R.id.bannerAction);
-        statusAuto = findViewById(R.id.statusAuto);
-        statusWatchTitle = findViewById(R.id.statusWatchTitle);
-        statusWatch = findViewById(R.id.statusWatch);
-        findViewById(R.id.addDest).setOnClickListener(v -> addDestSheet());
+        stLabel = findViewById(R.id.stLabel);
+        stBigRow = findViewById(R.id.stBigRow);
+        stBig = findViewById(R.id.stBig);
+        stUnit = findViewById(R.id.stUnit);
+        stSub = findViewById(R.id.stSub);
+        stRoute = findViewById(R.id.stRoute);
+        stFrom = findViewById(R.id.stFrom);
+        stTo = findViewById(R.id.stTo);
+        autoDot = findViewById(R.id.autoDot);
+        autoText = findViewById(R.id.autoText);
+        findViewById(R.id.settings).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.autoPill).setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.addDest).setOnClickListener(v ->
+                startActivity(new Intent(this, SearchActivity.class).putExtra(SearchActivity.MODE, SearchActivity.MODE_DEST)));
         findViewById(R.id.addRule).setOnClickListener(v -> {
             if (Store.dests(this).isEmpty()) { toast("먼저 목적지를 추가하세요"); return; }
             startActivity(new Intent(this, RuleActivity.class));
@@ -86,16 +86,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ------------------------------------------------------------------ 상태
+    private boolean anyRule() {
+        for (Store.Rule r : Store.rules(this)) if (r.enabled) return true;
+        return false;
+    }
+
     private void refreshBanner() {
-        boolean hasRules = false;
-        for (Store.Rule r : Store.rules(this)) if (r.enabled) { hasRules = true; break; }
         String msg = null, act = null;
         Runnable run = null;
         if (!Perms.accessibility(this)) {
             msg = "자동 안내시작이 꺼져 있어요";
             act = "켜기";
             run = () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        } else if (hasRules && !Perms.watchReady(this)) {
+        } else if (anyRule() && !Perms.watchReady(this)) {
             msg = "자동 출발에 필요한 권한이 부족해요";
             act = "설정";
             run = () -> startActivity(new Intent(this, SettingsActivity.class));
@@ -110,20 +113,64 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshStatus() {
-        boolean on = Perms.accessibility(this) && Store.autoStart(this);
-        statusAuto.setText(on ? "● 자동 안내시작 켜짐" : "○ 자동 안내시작 꺼짐");
+        boolean auto = Perms.accessibility(this) && Store.autoStart(this);
+        autoDot.setBackgroundResource(auto ? R.drawable.n_status_dot : R.drawable.n_status_dot_off);
+        autoText.setText(auto ? "자동 안내시작" : "자동 안내시작 꺼짐");
 
         List<Store.Rule> active = Scheduler.activeNow(this);
-        if (WatchService.running) {
-            String name = active.size() == 1 ? active.get(0).name + " " : "";
-            statusWatchTitle.setText(name + "위치 모니터링 중");
-            String live = WatchService.liveStatus;
-            statusWatch.setText(live != null ? live : "위치 찾는 중…");
+        String pending = WatchService.livePendingDest;
+        if (WatchService.running && pending != null) {
+            // 도착 → 길안내 여는 중
+            stLabel.setText("도착했어요");
+            show(true, "길안내 여는 중", "");
+            stSub.setText(pending + " · 잠금을 풀면 안내시작을 눌러요");
+            routeOf(active.isEmpty() ? null : active.get(0));
+        } else if (WatchService.running) {
+            Store.Rule r = active.isEmpty() ? null : active.get(0);
+            stLabel.setText((r != null ? r.name + " " : "") + "모니터링 중");
+            float d = WatchService.liveDist;
+            if (d < 0) {
+                show(true, "…", "");
+                stSub.setText("위치 찾는 중" + (r != null ? " · " + Store.Rule.hm(r.end) + "까지" : ""));
+            } else {
+                if (d >= 1000) show(true, String.format(Locale.KOREA, "%.1f", d / 1000f), "km 남음");
+                else show(true, String.valueOf(Math.round(d)), "m 남음");
+                stSub.setText((r != null ? Store.Rule.hm(r.end) + "까지 · " : "") + WatchService.liveIntervalSec + "초마다 확인");
+            }
+            routeOf(r);
+        } else if (anyRule()) {
+            long at = Scheduler.nextStart(this);
+            Store.Rule r = Scheduler.nextRule(this);
+            stLabel.setText("다음 자동 출발");
+            if (at > 0 && r != null) {
+                show(true, Store.Rule.hm(r.start), Scheduler.dayText(at));
+                stSub.setText(r.name + " · " + Store.Rule.hm(r.end) + "까지 모니터링");
+            } else {
+                show(false, null, null);
+                stSub.setText("예정된 모니터링이 없어요");
+            }
+            routeOf(r);
         } else {
-            boolean any = false;
-            for (Store.Rule r : Store.rules(this)) if (r.enabled) { any = true; break; }
-            statusWatchTitle.setText(any ? "자동 출발" : "자동 출발 규칙 없음");
-            statusWatch.setText(any ? Scheduler.nextText(this) : "아래에서 추가하면 정한 시간·장소에서 길안내가 자동으로 시작돼요");
+            stLabel.setText("자동 출발");
+            show(false, null, null);
+            stSub.setText("정한 시간에 정한 장소 근처에 가면 길안내가 자동으로 시작돼요. 아래에서 추가하세요.");
+            routeOf(null);
+        }
+    }
+
+    private void show(boolean big, String num, String unit) {
+        stBigRow.setVisibility(big ? View.VISIBLE : View.GONE);
+        if (big) {
+            stBig.setText(num);
+            stUnit.setText(unit);
+        }
+    }
+
+    private void routeOf(Store.Rule r) {
+        stRoute.setVisibility(r == null ? View.GONE : View.VISIBLE);
+        if (r != null) {
+            stFrom.setText(r.place);
+            stTo.setText(r.dest);
         }
     }
 
@@ -132,20 +179,23 @@ public class MainActivity extends AppCompatActivity {
         destList.removeAllViews();
         List<Store.Dest> list = Store.dests(this);
         if (list.isEmpty()) {
-            destList.addView(emptyText("목적지가 없습니다. ‘추가’를 눌러 주세요."));
+            destList.addView(empty("목적지가 없습니다. ‘+ 추가’를 눌러 주세요."));
             return;
         }
         LayoutInflater inf = getLayoutInflater();
+        boolean first = true;
         for (Store.Dest d : list) {
-            View card = inf.inflate(R.layout.item_dest, destList, false);
-            ((TextView) card.findViewById(R.id.name)).setText(d.name);
+            View row = inf.inflate(R.layout.item_dest, destList, false);
+            row.findViewById(R.id.divider).setVisibility(first ? View.GONE : View.VISIBLE);
+            first = false;
+            ((TextView) row.findViewById(R.id.name)).setText(d.name);
             if (!d.hasCoord()) {
-                TextView sub = card.findViewById(R.id.sub);
+                TextView sub = row.findViewById(R.id.sub);
                 sub.setText("위치 미확인 — 처음 출발할 때 자동 검색");
                 sub.setVisibility(View.VISIBLE);
             }
-            card.findViewById(R.id.go).setOnClickListener(v -> startActivity(LaunchActivity.forDest(this, d.name)));
-            View more = card.findViewById(R.id.more);
+            row.findViewById(R.id.go).setOnClickListener(v -> startActivity(LaunchActivity.forDest(this, d.name)));
+            View more = row.findViewById(R.id.more);
             more.setOnClickListener(v -> {
                 PopupMenu pm = new PopupMenu(this, more);
                 pm.inflate(R.menu.dest);
@@ -156,7 +206,7 @@ public class MainActivity extends AppCompatActivity {
                 });
                 pm.show();
             });
-            destList.addView(card);
+            destList.addView(row);
         }
     }
 
@@ -167,55 +217,6 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("삭제", (x, y) -> { Store.remove(this, name); refreshDests(); })
                 .setNegativeButton("취소", null)
                 .show();
-    }
-
-    private void addDestSheet() {
-        BottomSheetDialog sheet = new BottomSheetDialog(this);
-        View v = getLayoutInflater().inflate(R.layout.sheet_add_dest, null);
-        sheet.setContentView(v);
-        TextInputEditText q = v.findViewById(R.id.query);
-        View progress = v.findViewById(R.id.progress);
-        LinearLayout results = v.findViewById(R.id.results);
-        Runnable search = () -> {
-            String text = q.getText() == null ? "" : q.getText().toString().trim();
-            if (text.isEmpty()) return;
-            progress.setVisibility(View.VISIBLE);
-            results.removeAllViews();
-            new Thread(() -> {
-                List<Launcher.Place> res = Launcher.search(text);
-                runOnUiThread(() -> {
-                    progress.setVisibility(View.GONE);
-                    if (res.isEmpty()) {
-                        results.addView(emptyText("검색 결과가 없습니다."));
-                        return;
-                    }
-                    for (Launcher.Place p : res) {
-                        View row = placeRow(results, p, false);
-                        row.setOnClickListener(x -> {
-                            Store.upsert(this, new Store.Dest(text, p.lat, p.lng));
-                            sheet.dismiss();
-                            refreshDests();
-                            toast(text + " 추가됨");
-                        });
-                        results.addView(row);
-                    }
-                });
-            }).start();
-        };
-        q.setOnEditorActionListener((tv, id, ev) -> {
-            if (id == EditorInfo.IME_ACTION_SEARCH || id == EditorInfo.IME_ACTION_DONE) { search.run(); return true; }
-            return false;
-        });
-        sheet.setOnShowListener(x -> q.requestFocus());
-        sheet.show();
-    }
-
-    View placeRow(LinearLayout parent, Launcher.Place p, boolean checked) {
-        View row = getLayoutInflater().inflate(R.layout.item_place, parent, false);
-        ((TextView) row.findViewById(R.id.name)).setText(p.name);
-        ((TextView) row.findViewById(R.id.addr)).setText(p.addr);
-        ((RadioButton) row.findViewById(R.id.radio)).setChecked(checked);
-        return row;
     }
 
     private void pinShortcut(String name) {
@@ -238,22 +239,40 @@ public class MainActivity extends AppCompatActivity {
         ruleList.removeAllViews();
         List<Store.Rule> rules = Store.rules(this);
         if (rules.isEmpty()) {
-            ruleList.addView(emptyText("규칙이 없습니다. 예) 평일 07:00~08:00, 길동역 근처 → 회현역1번출구"));
+            ruleList.addView(empty("규칙이 없습니다. 예) 평일 07:00~08:00, 길동역 근처 → 회현역1번출구"));
             return;
         }
         String today = Store.today();
+        int blue = getColor(R.color.n_blue), gray = getColor(R.color.n_text3), text2 = getColor(R.color.n_text2);
         LayoutInflater inf = getLayoutInflater();
+        boolean first = true;
         for (Store.Rule r : rules) {
-            View card = inf.inflate(R.layout.item_rule, ruleList, false);
-            ((TextView) card.findViewById(R.id.title)).setText(r.name + "  " + Store.Rule.hm(r.start) + "~" + Store.Rule.hm(r.end));
-            ((TextView) card.findViewById(R.id.days)).setText(r.daysText());
-            ((TextView) card.findViewById(R.id.route)).setText(r.route());
-            if (today.equals(r.firedDate)) {
-                TextView note = card.findViewById(R.id.note);
-                note.setText("오늘은 실행 완료");
-                note.setVisibility(View.VISIBLE);
+            View v = inf.inflate(R.layout.item_rule, ruleList, false);
+            v.findViewById(R.id.divider).setVisibility(first ? View.GONE : View.VISIBLE);
+            first = false;
+            boolean done = today.equals(r.firedDate);
+            TextView label = v.findViewById(R.id.label);
+            label.setText(r.name + (done ? " · 오늘 실행 완료" : !r.enabled ? " · 꺼짐" : ""));
+            label.setTextColor(done || !r.enabled ? gray : blue);
+            ((TextView) v.findViewById(R.id.time)).setText(Store.Rule.hm(r.start) + " - " + Store.Rule.hm(r.end));
+
+            // 요일: 켜진 날 파랑 굵게, 나머지 회색 + 반경
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            for (int i = 0; i < 7; i++) {
+                int s = sb.length();
+                sb.append(Store.Rule.DAY_NAMES[i]).append(i < 6 ? " " : "");
+                boolean on = (r.days & (1 << i)) != 0;
+                sb.setSpan(new ForegroundColorSpan(on ? blue : gray), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (on) sb.setSpan(new StyleSpan(Typeface.BOLD), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
-            MaterialSwitch sw = card.findViewById(R.id.enabled);
+            int s = sb.length();
+            sb.append("  |  반경 ").append(String.valueOf(r.radius)).append("m");
+            sb.setSpan(new ForegroundColorSpan(text2), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ((TextView) v.findViewById(R.id.days)).setText(sb);
+
+            ((TextView) v.findViewById(R.id.from)).setText(r.place);
+            ((TextView) v.findViewById(R.id.to)).setText(r.dest);
+            MaterialSwitch sw = v.findViewById(R.id.enabled);
             sw.setChecked(r.enabled);
             sw.setOnCheckedChangeListener((c, on) -> {
                 r.enabled = on;
@@ -261,21 +280,21 @@ public class MainActivity extends AppCompatActivity {
                 Scheduler.schedule(this);
                 refreshBanner();
                 refreshStatus();
+                refreshRules();
             });
-            card.setOnClickListener(v -> startActivity(new Intent(this, RuleActivity.class).putExtra("id", r.id)));
-            ruleList.addView(card);
+            v.findViewById(R.id.body).setOnClickListener(x ->
+                    startActivity(new Intent(this, RuleActivity.class).putExtra("id", r.id)));
+            ruleList.addView(v);
         }
     }
 
     // ------------------------------------------------------------------ 작은 도우미
-    private TextView emptyText(String s) {
+    private TextView empty(String s) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        t.setTextColor(com.google.android.material.color.MaterialColors.getColor(t,
-                com.google.android.material.R.attr.colorOnSurfaceVariant));
-        int p = Math.round(8 * getResources().getDisplayMetrics().density);
-        t.setPadding(p / 2, p, p / 2, p);
+        t.setTextSize(14);
+        t.setTextColor(getColor(R.color.n_text2));
+        t.setPadding(dp(16), dp(4), dp(16), dp(14));
         return t;
     }
 

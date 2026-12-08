@@ -1,176 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:orientation="vertical">
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/n_bg" android:fitsSystemWindows="true" android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:navigationIcon="@drawable/ic_back"
-        app:title="자동 출발 규칙" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="8dp">
+        <ImageButton android:id="@+id/back" android:layout_width="48dp" android:layout_height="48dp" android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="뒤로" android:src="@drawable/ic_back" app:tint="@color/n_text" />
+        <!-- 이름: 눌러서 바꾸기 -->
+        <TextView android:id="@+id/title" style="@style/N.Section" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
+            android:background="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:drawableEnd="@drawable/ic_edit" android:drawablePadding="6dp" android:maxLines="1" android:textSize="19sp" />
+        <TextView android:id="@+id/delete" style="@style/N.Link" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="삭제" android:textColor="@color/n_text2" />
+    </LinearLayout>
 
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="16dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="24dp">
-
-            <com.google.android.material.textfield.TextInputLayout
-                style="?attr/textInputOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="이름 (예: 출근)">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:inputType="text"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <TextView style="@style/Helper.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="출발 장소 — 여기 근처에 가면" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/placeLayout"
-                style="?attr/textInputOutlinedStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="장소 검색 (예: 길동역)"
-                app:startIconDrawable="@drawable/ic_search">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/place"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:maxLines="1" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.progressindicator.LinearProgressIndicator
-                android:id="@+id/progress"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:indeterminate="true"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/results"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-
-            <TextView style="@style/Helper.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="도착 반경" />
-
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/radius"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-
-                <Button android:id="@+id/r150" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="150m" />
-                <Button android:id="@+id/r300" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="300m" />
-                <Button android:id="@+id/r500" style="?attr/materialButtonOutlinedStyle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="500m" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
-
-            <TextView style="@style/Helper.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="안내할 목적지" />
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/dests"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleSelection="true" />
-
-            <TextView style="@style/Helper.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="시간" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/start"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="56dp"
-                    android:layout_weight="1"
-                    android:textAppearance="?attr/textAppearanceTitleLarge" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:text="~"
-                    android:textAppearance="?attr/textAppearanceTitleLarge" />
-
-                <Button
-                    android:id="@+id/end"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="56dp"
-                    android:layout_weight="1"
-                    android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <!-- 네이버 길찾기 상단 박스처럼: 출발 장소 / 목적지 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="4dp"
+                android:layout_marginEnd="16dp" android:background="@drawable/n_box" android:orientation="vertical">
+                <LinearLayout android:id="@+id/placeRow" android:layout_width="match_parent" android:layout_height="50dp" android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="14dp">
+                    <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/n_dot_green" />
+                    <TextView android:id="@+id/place" style="@style/N.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_marginStart="10dp" android:ellipsize="end" android:maxLines="1" android:textSize="17sp" />
+                    <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="근처에 가면" android:textSize="14sp" />
+                </LinearLayout>
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="38dp" android:background="@color/n_line" />
+                <LinearLayout android:id="@+id/destRow" android:layout_width="match_parent" android:layout_height="50dp" android:background="?attr/selectableItemBackground"
+                    android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="14dp">
+                    <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/n_dot_red" />
+                    <TextView android:id="@+id/dest" style="@style/N.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                        android:layout_marginStart="10dp" android:ellipsize="end" android:maxLines="1" android:textSize="17sp" />
+                    <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="안내 시작 ∨" android:textSize="14sp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView style="@style/Helper.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="요일" />
+            <!-- 반경: 밑줄 탭 -->
+            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="18dp" android:text="도착 반경" />
+            <LinearLayout android:id="@+id/radiusTabs" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="44dp" android:paddingStart="12dp" android:paddingEnd="12dp" />
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/n_line" />
 
-            <!-- 7개를 같은 너비로 한 줄에 (폴드 바깥 화면에서도 줄바꿈 없음) -->
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/days"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:singleSelection="false">
+            <!-- 시간: 크게, 누르면 시계 -->
+            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="16dp" android:text="시간" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:gravity="center_vertical">
+                <TextView android:id="@+id/start" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground" android:padding="4dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+                <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:text="-" android:textSize="26sp" />
+                <TextView android:id="@+id/end" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground" android:padding="4dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+            </LinearLayout>
 
-                <Button android:id="@+id/d0" style="@style/Helper.DayButton" android:text="월" />
-                <Button android:id="@+id/d1" style="@style/Helper.DayButton" android:text="화" />
-                <Button android:id="@+id/d2" style="@style/Helper.DayButton" android:text="수" />
-                <Button android:id="@+id/d3" style="@style/Helper.DayButton" android:text="목" />
-                <Button android:id="@+id/d4" style="@style/Helper.DayButton" android:text="금" />
-                <Button android:id="@+id/d5" style="@style/Helper.DayButton" android:text="토" />
-                <Button android:id="@+id/d6" style="@style/Helper.DayButton" android:text="일" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
+            <!-- 요일: 동그라미 -->
+            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="14dp" android:text="요일" />
+            <LinearLayout android:id="@+id/dayRow" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                android:paddingStart="13dp" android:paddingEnd="13dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSurfaceContainer"
-        android:orientation="horizontal"
-        android:padding="16dp">
-
-        <Button
-            android:id="@+id/test"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="시험 실행" />
-
-        <Button
-            android:id="@+id/save"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:text="저장" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp">
+        <TextView android:id="@+id/test" style="@style/N.BtnOutline" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:text="시험 실행" android:textSize="16sp" />
+        <TextView android:id="@+id/save" style="@style/N.BtnFill" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:layout_marginStart="10dp" android:text="저장" android:textSize="16sp" />
     </LinearLayout>
 </LinearLayout>

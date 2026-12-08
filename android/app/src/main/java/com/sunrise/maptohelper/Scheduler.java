@@ -44,6 +44,30 @@ public final class Scheduler extends BroadcastReceiver {
         return out;
     }
 
+    /** 다음에 감시가 시작될 규칙 (nextStart와 같은 기준). */
+    static Store.Rule nextRule(Context c) {
+        long at = nextStart(c);
+        if (at < 0) return null;
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(at);
+        int m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+        for (Store.Rule r : Store.rules(c)) if (r.enabled && r.start == m && dayOk(r, cal)) return r;
+        return null;
+    }
+
+    /** "오늘" / "내일(화)" / "12/12(금)" */
+    static String dayText(long at) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(at);
+        Calendar today = Calendar.getInstance();
+        int diff = cal.get(Calendar.DAY_OF_YEAR) - today.get(Calendar.DAY_OF_YEAR);
+        if (diff < 0) diff += today.getActualMaximum(Calendar.DAY_OF_YEAR);
+        String[] days = {"", "일", "월", "화", "수", "목", "금", "토"};
+        String d = days[cal.get(Calendar.DAY_OF_WEEK)];
+        return diff == 0 ? "오늘" : diff == 1 ? "내일(" + d + ")"
+                : (cal.get(Calendar.MONTH) + 1) + "/" + cal.get(Calendar.DAY_OF_MONTH) + "(" + d + ")";
+    }
+
     /** 다음에 감시가 시작될 시각(ms). 없으면 -1. */
     static long nextStart(Context c) {
         long best = -1;

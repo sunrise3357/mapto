@@ -8,25 +8,22 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-
-import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.color.MaterialColors;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 
-/** 한 번 해 두면 되는 설정: 접근성, 권한, 고급. */
-public class SettingsActivity extends AppCompatActivity {
+/** 한 번 해 두면 되는 설정: 화면, 접근성, 자동 출발(간격·권한), 고급. */
+public class SettingsActivity extends BaseActivity {
 
     private LinearLayout list;
 
@@ -34,8 +31,7 @@ public class SettingsActivity extends AppCompatActivity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_settings);
-        MaterialToolbar tb = findViewById(R.id.toolbar);
-        tb.setNavigationOnClickListener(v -> finish());
+        findViewById(R.id.back).setOnClickListener(v -> finish());
         list = findViewById(R.id.list);
     }
 
@@ -48,62 +44,174 @@ public class SettingsActivity extends AppCompatActivity {
     private void build() {
         list.removeAllViews();
 
+        section("화면");
+        row("글자 크기", null, Store.FONT_NAMES[Store.fontLevel(this)] + " ›", true, v -> fontSheet());
+
         section("자동 안내시작");
         boolean acc = Perms.accessibility(this);
-        row("접근성 서비스", "‘지도도우미 자동 안내시작’을 켜야 버튼을 대신 누를 수 있어요",
-                acc ? "켜짐" : "꺼짐", acc,
-                v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        toggleRow("목적지를 열면 자동으로 누르기", null, Store.autoStart(this), on -> Store.setAutoStart(this, on));
-        row("접근성 켜기가 막힐 때", "앱 정보 → 오른쪽 위 ⋮ → ‘제한된 설정 허용’", null, true,
-                v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        row("접근성 서비스", acc ? null : "‘지도도우미 자동 안내시작’을 켜야 버튼을 대신 눌러요",
+                acc ? "켜짐 ›" : "꺼짐 ›", acc,
+                v -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        toggle("목적지를 열면 자동으로 누르기", null, Store.autoStart(this), on -> Store.setAutoStart(this, on));
+        row("접근성 켜기가 막힐 때", "앱 정보 → 오른쪽 위 ⋮ → ‘제한된 설정 허용’", "›", true,
+                v -> startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName()))));
 
-        section("자동 출발 권한");
+        section("자동 출발");
+        row("위치 확인 간격", Store.intervalSummary(this), "›", true, v -> intervalSheet());
         boolean loc = Perms.bgLocation(this);
-        row("위치 ‘항상 허용’", "앱을 열지 않아도 출근 시간에 위치를 확인", loc ? "허용됨" : "필요", loc, v -> askLocation());
+        row("위치 ‘항상 허용’", null, loc ? "허용됨 ›" : "필요 ›", loc, v -> askLocation());
         boolean noti = Perms.notif(this);
-        row("알림", "모니터링 중 표시", noti ? "허용됨" : "필요", noti, v -> {
+        row("알림", null, noti ? "허용됨 ›" : "필요 ›", noti, v -> {
             if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 12);
         });
         boolean bat = Perms.battery(this);
-        row("배터리 사용량 ‘제한 없음’", "아침 알람이 늦거나 감시가 꺼지지 않도록", bat ? "허용됨" : "필요", bat, v -> {
+        row("배터리 ‘제한 없음’", bat ? null : "아침 알람이 늦거나 모니터링이 꺼지지 않도록", bat ? "허용됨 ›" : "필요 ›", bat, v -> {
             try {
-                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                         Uri.parse("package:" + getPackageName())));
             } catch (Exception e) {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
             }
         });
 
         section("고급");
-        row("누를 버튼 글자", Store.steps(this).replace("\n", "  ▸  "), null, true, v -> editSteps());
-        toggleRow("화면 글자 기록", "안 눌릴 때 켜고 한 번 출발 → 기록을 복사해 보내기",
-                Store.screenLog(this), on -> Store.setScreenLog(this, on));
-        row("기록 보기", null, null, true, v -> showLog());
+        row("누를 버튼 글자", Store.steps(this).replace("|", " | ").replace("\n", "  ▸  "), "›", true, v -> editSteps());
+        toggle("화면 글자 기록", "안 눌릴 때 켜고 한 번 출발 → 기록을 복사해 보내기", Store.screenLog(this), on -> Store.setScreenLog(this, on));
+        row("기록 보기", null, "›", true, v -> showLog());
 
         TextView ver = new TextView(this);
-        try {
-            ver.setText("지도도우미 " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
-        } catch (Exception ignored) {}
-        ver.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
-        ver.setTextColor(MaterialColors.getColor(ver, com.google.android.material.R.attr.colorOnSurfaceVariant));
-        ver.setPadding(dp(16), dp(24), dp(16), 0);
+        try { ver.setText("지도도우미 " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) {}
+        ver.setTextSize(12);
+        ver.setTextColor(getColor(R.color.n_text3));
+        ver.setPadding(dp(16), dp(16), dp(16), 0);
         list.addView(ver);
+    }
+
+    // ------------------------------------------------------------------ 글자 크기
+    private void fontSheet() {
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        View v = getLayoutInflater().inflate(R.layout.sheet_font, null);
+        sheet.setContentView(v);
+        LinearLayout opts = v.findViewById(R.id.opts);
+        TextView pvBig = v.findViewById(R.id.pvBig), pvSub = v.findViewById(R.id.pvSub);
+        float baseBig = 23, baseSub = 15;
+        int[] cur = {Store.fontLevel(this)};
+        float sysScale = getResources().getConfiguration().fontScale / Store.FONT_SCALES[cur[0]]; // 폰 자체 글꼴 배율
+        Runnable[] render = new Runnable[1];
+        render[0] = () -> {
+            for (int i = 0; i < opts.getChildCount(); i++) {
+                LinearLayout col = (LinearLayout) opts.getChildAt(i);
+                TextView big = (TextView) col.getChildAt(0), lab = (TextView) col.getChildAt(1);
+                boolean sel = i == cur[0];
+                int c = getColor(sel ? R.color.n_blue : R.color.n_text);
+                big.setTextColor(c);
+                big.setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
+                big.setBackgroundResource(sel ? R.drawable.n_box : 0);
+                lab.setTextColor(getColor(sel ? R.color.n_blue : R.color.n_text2));
+            }
+            // 미리보기는 고른 크기로 (현재 화면 배율을 빼고 다시 곱함)
+            float k = Store.FONT_SCALES[cur[0]] / Store.FONT_SCALES[Store.fontLevel(this)];
+            pvBig.setTextSize(baseBig * k);
+            pvSub.setTextSize(baseSub * k);
+        };
+        float[] sample = {13, 15, 17, 19, 21};
+        for (int i = 0; i < 5; i++) {
+            int level = i;
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView big = new TextView(this);
+            big.setText("가");
+            big.setGravity(Gravity.CENTER);
+            // 견본 '가'는 폰 배율과 상관없이 단계별 크기로
+            big.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sample[i] * Math.min(sysScale, 1.3f));
+            col.addView(big, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            TextView lab = new TextView(this);
+            lab.setText(Store.FONT_NAMES[i]);
+            lab.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
+            lab.setGravity(Gravity.CENTER);
+            col.addView(lab, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            col.setOnClickListener(x -> { cur[0] = level; render[0].run(); });
+            opts.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        render[0].run();
+        sheet.setOnDismissListener(d -> {
+            if (cur[0] != Store.fontLevel(this)) {
+                Store.setFontLevel(this, cur[0]);
+                recreate(); // 이 화면부터 바로 적용, 홈은 돌아갈 때 적용
+            }
+        });
+        sheet.show();
+    }
+
+    // ------------------------------------------------------------------ 위치 확인 간격
+    private void intervalSheet() {
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        View v = getLayoutInflater().inflate(R.layout.sheet_interval, null);
+        sheet.setContentView(v);
+        EditText farKm = v.findViewById(R.id.farKm), nearKm = v.findViewById(R.id.nearKm);
+        EditText secFar = v.findViewById(R.id.secFar), secMid = v.findViewById(R.id.secMid), secNear = v.findViewById(R.id.secNear);
+        TextView midKm = v.findViewById(R.id.midKm);
+        Runnable fill = () -> {};
+        Runnable updateMid = () -> midKm.setText(txt(nearKm, "1") + " ~ " + txt(farKm, "3") + " km");
+        farKm.setText(Store.km(Store.farKm(this)));
+        nearKm.setText(Store.km(Store.nearKm(this)));
+        secFar.setText(String.valueOf(Store.secFar(this)));
+        secMid.setText(String.valueOf(Store.secMid(this)));
+        secNear.setText(String.valueOf(Store.secNear(this)));
+        updateMid.run();
+        android.text.TextWatcher w = new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) { updateMid.run(); }
+        };
+        farKm.addTextChangedListener(w);
+        nearKm.addTextChangedListener(w);
+        v.findViewById(R.id.reset).setOnClickListener(x -> {
+            farKm.setText(Store.km(Store.DEF_FAR_KM));
+            nearKm.setText(Store.km(Store.DEF_NEAR_KM));
+            secFar.setText(String.valueOf(Store.DEF_SEC_FAR));
+            secMid.setText(String.valueOf(Store.DEF_SEC_MID));
+            secNear.setText(String.valueOf(Store.DEF_SEC_NEAR));
+        });
+        v.findViewById(R.id.cancel).setOnClickListener(x -> sheet.dismiss());
+        v.findViewById(R.id.save).setOnClickListener(x -> {
+            float far, near;
+            int sf, sm, sn;
+            try {
+                far = Float.parseFloat(txt(farKm, ""));
+                near = Float.parseFloat(txt(nearKm, ""));
+                sf = Integer.parseInt(txt(secFar, ""));
+                sm = Integer.parseInt(txt(secMid, ""));
+                sn = Integer.parseInt(txt(secNear, ""));
+            } catch (Exception e) { toast("숫자를 모두 입력해 주세요"); return; }
+            if (near <= 0 || far <= near) { toast("‘가까울 때’ 거리는 ‘멀 때’보다 작아야 해요"); return; }
+            if (sf < Store.MIN_SEC || sm < Store.MIN_SEC || sn < Store.MIN_SEC) { toast("간격은 최소 " + Store.MIN_SEC + "초예요"); return; }
+            Store.setIntervals(this, far, near, sf, sm, sn);
+            sheet.dismiss();
+            build();
+            toast("다음 위치 확인부터 적용돼요");
+        });
+        sheet.show();
+    }
+
+    private static String txt(EditText e, String def) {
+        String s = e.getText().toString().trim();
+        return s.isEmpty() ? def : s;
     }
 
     // ------------------------------------------------------------------ 권한
     private void askLocation() {
         if (!Perms.location(this)) {
-            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION}, 10);
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 10);
             return;
         }
         if (Build.VERSION.SDK_INT >= 29 && !Perms.bgLocation(this)) {
             new MaterialAlertDialogBuilder(this)
                     .setTitle("위치 ‘항상 허용’")
                     .setMessage("다음 화면에서 ‘항상 허용’을 골라 주세요.")
-                    .setPositiveButton("다음", (x, y) -> requestPermissions(
-                            new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 11))
+                    .setPositiveButton("다음", (x, y) -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 11))
                     .setNegativeButton("취소", null)
                     .show();
         }
@@ -114,31 +222,24 @@ public class SettingsActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(code, perms, res);
         build();
         boolean ok = res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        if (code == 10 && ok) askLocation(); // 이어서 '항상 허용'
+        if (code == 10 && ok) askLocation();
         if (code == 11 && !ok) toast("설정 → 애플리케이션 → 지도도우미 → 권한 → 위치 → ‘항상 허용’");
         Scheduler.schedule(this);
     }
 
     // ------------------------------------------------------------------ 고급
     private void editSteps() {
-        TextInputLayout til = new TextInputLayout(this, null,
-                com.google.android.material.R.attr.textInputOutlinedStyle);
-        til.setHint("한 줄 = 한 단계, 같은 단계의 다른 이름은 |");
-        TextInputEditText et = new TextInputEditText(til.getContext());
+        EditText et = new EditText(this);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         et.setText(Store.steps(this));
-        til.addView(et);
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setPadding(dp(24), dp(8), dp(24), 0);
-        wrap.addView(til, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT));
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(dp(24), dp(4), dp(24), 0);
+        wrap.addView(et);
         new MaterialAlertDialogBuilder(this)
                 .setTitle("누를 버튼 글자")
+                .setMessage("한 줄 = 한 단계. 같은 단계의 다른 이름은 | 로 구분해요.")
                 .setView(wrap)
-                .setPositiveButton("저장", (x, y) -> {
-                    Store.setSteps(this, et.getText() == null ? "" : et.getText().toString());
-                    build();
-                })
+                .setPositiveButton("저장", (x, y) -> { Store.setSteps(this, et.getText().toString()); build(); })
                 .setNeutralButton("기본값", (x, y) -> { Store.setSteps(this, Store.DEFAULT_STEPS); build(); })
                 .setNegativeButton("취소", null)
                 .show();
@@ -171,14 +272,16 @@ public class SettingsActivity extends AppCompatActivity {
     private void section(String title) {
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_TitleSmall);
-        t.setTextColor(MaterialColors.getColor(t, androidx.appcompat.R.attr.colorPrimary));
-        t.setPadding(dp(16), dp(20), dp(16), dp(4));
-        list.addView(t);
+        t.setTextSize(14);
+        t.setTextColor(getColor(R.color.n_text2));
+        t.setBackgroundColor(getColor(R.color.n_bg));
+        t.setPadding(dp(16), dp(14), dp(16), dp(2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (list.getChildCount() > 0) lp.topMargin = dp(6);
+        list.addView(t, lp);
     }
 
-    /** status: 오른쪽 상태 글자(없으면 null), ok: 상태 색 (false면 빨강). */
-    private void row(String title, String sub, String status, boolean ok, View.OnClickListener click) {
+    private void row(String title, String sub, String value, boolean ok, View.OnClickListener click) {
         View r = getLayoutInflater().inflate(R.layout.item_setting, list, false);
         ((TextView) r.findViewById(R.id.title)).setText(title);
         if (sub != null) {
@@ -186,20 +289,17 @@ public class SettingsActivity extends AppCompatActivity {
             s.setText(sub);
             s.setVisibility(View.VISIBLE);
         }
-        if (status != null) {
-            TextView st = r.findViewById(R.id.status);
-            st.setText(status);
-            st.setTextColor(MaterialColors.getColor(st, ok
-                    ? androidx.appcompat.R.attr.colorPrimary : androidx.appcompat.R.attr.colorError));
-            st.setVisibility(View.VISIBLE);
-        }
-        r.setOnClickListener(click);
+        TextView val = r.findViewById(R.id.value);
+        val.setText(value);
+        if (!ok) val.setTextColor(getColor(R.color.n_red));
+        else if ("›".equals(value)) val.setTextColor(getColor(R.color.n_text3));
+        r.findViewById(R.id.body).setOnClickListener(click);
         list.addView(r);
     }
 
     interface OnToggle { void set(boolean on); }
 
-    private void toggleRow(String title, String sub, boolean checked, OnToggle t) {
+    private void toggle(String title, String sub, boolean checked, OnToggle t) {
         View r = getLayoutInflater().inflate(R.layout.item_setting, list, false);
         ((TextView) r.findViewById(R.id.title)).setText(title);
         if (sub != null) {
@@ -207,18 +307,13 @@ public class SettingsActivity extends AppCompatActivity {
             s.setText(sub);
             s.setVisibility(View.VISIBLE);
         }
-        r.findViewById(R.id.chevron).setVisibility(View.GONE);
+        r.findViewById(R.id.value).setVisibility(View.GONE);
         MaterialSwitch sw = r.findViewById(R.id.toggle);
         sw.setVisibility(View.VISIBLE);
         sw.setChecked(checked);
-        r.setOnClickListener(v -> {
-            sw.setChecked(!sw.isChecked());
-            t.set(sw.isChecked());
-        });
+        r.findViewById(R.id.body).setOnClickListener(v -> { sw.setChecked(!sw.isChecked()); t.set(sw.isChecked()); });
         list.addView(r);
     }
-
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 }

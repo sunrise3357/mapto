@@ -71,6 +71,7 @@ final class Launcher {
     /** 검색 결과 한 건. */
     static final class Place {
         final String name, addr, lat, lng;
+        String category = "";
         Place(String name, String addr, String lat, String lng) { this.name = name; this.addr = addr; this.lat = lat; this.lng = lng; }
     }
 
@@ -96,7 +97,11 @@ final class Launcher {
                 JSONObject d = docs.getJSONObject(i);
                 String addr = d.optString("road_address_name");
                 if (addr.isEmpty()) addr = d.optString("address_name");
-                out.add(new Place(d.optString("place_name"), addr, d.optString("y"), d.optString("x")));
+                Place pl = new Place(d.optString("place_name"), addr, d.optString("y"), d.optString("x"));
+                String cat = d.optString("category_name");          // 예: "교통,수송 > 지하철,전철 > 수도권5호선"
+                int gt = cat.lastIndexOf('>');
+                pl.category = (gt >= 0 ? cat.substring(gt + 1) : cat).trim();
+                out.add(pl);
             }
         } catch (Exception ignored) {
         } finally {

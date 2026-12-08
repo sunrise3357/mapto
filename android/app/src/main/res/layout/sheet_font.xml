@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+    android:paddingStart="16dp" android:paddingTop="8dp" android:paddingEnd="16dp" android:paddingBottom="20dp">
+    <TextView style="@style/N.Section" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="글자 크기" android:textSize="19sp" />
+    <LinearLayout android:id="@+id/opts" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:background="@color/n_band" android:orientation="vertical" android:padding="14dp">
+        <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="미리보기" android:textSize="12sp" />
+        <TextView android:id="@+id/pvBig" style="@style/N.Big" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="07:00 - 08:00" />
+        <TextView android:id="@+id/pvSub" style="@style/N.Sub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="길동역 → 회현역1번출구" android:textSize="15sp" />
+    </LinearLayout>
+</LinearLayout>

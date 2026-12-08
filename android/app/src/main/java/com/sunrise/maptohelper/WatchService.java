@@ -26,8 +26,11 @@ import java.util.List;
 public class WatchService extends Service implements LocationListener {
 
     static volatile boolean running;
-    /** 홈 화면 상태 카드용 (예: "길동역까지 903m · 10초마다 확인"). 알림에는 쓰지 않는다. */
+    // 홈 화면 상태 블록용 (알림에는 쓰지 않는다)
     static volatile String liveStatus;
+    static volatile float liveDist = -1;       // 출발 장소까지 남은 거리(m), 모르면 -1
+    static volatile int liveIntervalSec;
+    static volatile String livePendingDest;   // 도착해서 길안내를 여는 중이면 목적지 이름
     private static WatchService instance;
 
     private static final String CH_WATCH = "watch2", CH_FIRE = "fire";
@@ -156,7 +159,7 @@ public class WatchService extends Service implements LocationListener {
         lm = getSystemService(LocationManager.class);
         Store.log(this, "위치 감시 시작");
         try {
-            if (!requestUpdates(INTERVAL_MID)) { finish("위치 제공자 없음"); return; }
+            if (!requestUpdates(Store.secMid(this) * 1000L)) { finish("위치 제공자 없음"); return; }
             List<String> providers = lm.getAllProviders();
             for (String p : providers) {
                 if (lm == null) break; // 마지막 위치로 이미 실행·종료된 경우
@@ -168,14 +171,10 @@ public class WatchService extends Service implements LocationListener {
         }
     }
 
-    // 거리별 확인 간격: 멀면 드물게, 가까우면 자주 (배터리 절약)
-    private static final long INTERVAL_FAR = 60_000, INTERVAL_MID = 20_000, INTERVAL_NEAR = 10_000;
-    private static final float FAR_M = 3000, NEAR_M = 1000;
+    // 거리별 확인 간격 (설정 → 위치 확인 간격): 멀면 드물게, 가까우면 자주
     private long intervalMs;
 
-    private static long intervalFor(float meters) {
-        return meters > FAR_M ? INTERVAL_FAR : meters > NEAR_M ? INTERVAL_MID : INTERVAL_NEAR;
-    }
+    private long intervalFor(float meters) { return Store.intervalMs(this, meters); }
 
     /** 위치 요청을 주어진 간격으로 (다시) 등록한다. 같은 간격이면 그대로 둔다. */
     private boolean requestUpdates(long ms) throws SecurityException {
@@ -238,6 +237,8 @@ public class WatchService extends Service implements LocationListener {
         // 남은 거리는 알림이 아니라 홈 화면 상태 카드에만 보여 준다 (알림은 고정 문구).
         if (nearPlace != null) {
             liveStatus = nearPlace + "까지 " + fmtDist(nearDist) + " 남음 · " + (intervalMs / 1000) + "초마다 확인";
+            liveDist = nearDist;
+            liveIntervalSec = (int) (intervalMs / 1000);
         }
     }
 
@@ -252,6 +253,7 @@ public class WatchService extends Service implements LocationListener {
         // 위치는 더 볼 필요 없음. 감시 알림은 '길안내 여는 중'으로 바꾸고 안내가 시작될 때까지 유지.
         pendingRule = r;
         liveStatus = r.dest + " 길안내 여는 중";
+        livePendingDest = r.dest;
         if (lm != null) { try { lm.removeUpdates(this); } catch (Exception ignored) {} lm = null; }
         intervalMs = 0;
         h.removeCallbacks(minuteCheck);
@@ -284,6 +286,8 @@ public class WatchService extends Service implements LocationListener {
         pendingRule = null;
         testing = false;
         liveStatus = null;
+        liveDist = -1;
+        livePendingDest = null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         Scheduler.setAlarm(this); // 다음 알람

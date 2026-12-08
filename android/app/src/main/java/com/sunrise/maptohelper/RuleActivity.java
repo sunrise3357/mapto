@@ -1,42 +1,56 @@
 package com.sunrise.maptohelper;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 
-import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.timepicker.MaterialTimePicker;
 import com.google.android.material.timepicker.TimeFormat;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** 자동 출발 규칙 만들기·고치기. */
-public class RuleActivity extends AppCompatActivity {
+/** 자동 출발 규칙 만들기·고치기 (네이버 길찾기 화면 스타일). */
+public class RuleActivity extends BaseActivity {
+
+    private static final int[] RADII = {150, 300, 500};
 
     private Store.Rule rule;
     private boolean isNew;
-    private TextInputEditText name, place;
-    private LinearLayout results;
-    private View progress;
-    private MaterialButtonToggleGroup radius;
-    private ChipGroup dests;
-    private MaterialButtonToggleGroup days;
-    private static final int[] DAY_IDS = {R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6};
-    private Button start, end;
+    private TextView title, place, dest, start, end;
+    private LinearLayout radiusTabs, dayRow;
+    private final List<TextView> dayViews = new ArrayList<>();
+
+    private final ActivityResultLauncher<Intent> pickPlace = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), res -> {
+                if (res.getResultCode() != RESULT_OK || res.getData() == null) return;
+                Intent d = res.getData();
+                rule.place = d.getStringExtra(SearchActivity.R_NAME);
+                rule.lat = d.getStringExtra(SearchActivity.R_LAT);
+                rule.lng = d.getStringExtra(SearchActivity.R_LNG);
+                bind();
+            });
+
+    private final ActivityResultLauncher<Intent> addDest = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), res -> {
+                if (res.getResultCode() != RESULT_OK) return;
+                List<Store.Dest> ds = Store.dests(this);
+                if (!ds.isEmpty()) rule.dest = ds.get(ds.size() - 1).name; // 방금 추가한 목적지
+                bind();
+            });
 
     @Override
     protected void onCreate(Bundle b) {
@@ -49,7 +63,7 @@ public class RuleActivity extends AppCompatActivity {
         if (isNew) {
             rule = new Store.Rule();
             rule.id = "r" + System.currentTimeMillis();
-            rule.name = Store.rules(this).isEmpty() ? "출근" : "";
+            rule.name = Store.rules(this).isEmpty() ? "출근" : "퇴근";
             rule.place = ""; rule.lat = ""; rule.lng = "";
             rule.radius = 300; rule.start = 7 * 60; rule.end = 8 * 60;
             rule.days = Store.Rule.WEEKDAYS;
@@ -57,115 +71,153 @@ public class RuleActivity extends AppCompatActivity {
             rule.firedDate = "";
             List<Store.Dest> ds = Store.dests(this);
             rule.dest = ds.isEmpty() ? "" : ds.get(0).name;
-            for (Store.Dest d : ds) if (d.name.equals("회현역1번출구")) rule.dest = d.name;
         }
+        if (b != null && savedRule != null) rule = savedRule; // 화면 재생성 시 편집 내용 유지
 
-        MaterialToolbar tb = findViewById(R.id.toolbar);
-        tb.setTitle(isNew ? "자동 출발 추가" : "자동 출발 편집");
-        tb.setNavigationOnClickListener(v -> finish());
-        if (!isNew) {
-            tb.inflateMenu(R.menu.rule);
-            tb.setOnMenuItemClickListener(i -> { confirmDelete(); return true; });
-        }
-
-        name = findViewById(R.id.name);
-        name.setText(rule.name);
-
-        // 장소: 엔터 = 검색, 결과는 화면 안 목록
+        title = findViewById(R.id.title);
         place = findViewById(R.id.place);
-        results = findViewById(R.id.results);
-        progress = findViewById(R.id.progress);
-        place.setOnEditorActionListener((tv, a, ev) -> {
-            if (a == EditorInfo.IME_ACTION_SEARCH || a == EditorInfo.IME_ACTION_DONE) { search(); return true; }
-            return false;
-        });
-        if (!rule.place.isEmpty()) {
-            place.setText(rule.place);
-            showSelected(new Launcher.Place(rule.place, "저장된 위치", rule.lat, rule.lng));
-        }
-
-        radius = findViewById(R.id.radius);
-        radius.check(rule.radius <= 150 ? R.id.r150 : rule.radius >= 500 ? R.id.r500 : R.id.r300);
-
-        dests = findViewById(R.id.dests);
-        for (Store.Dest d : Store.dests(this)) {
-            Chip c = (Chip) getLayoutInflater().inflate(R.layout.chip_filter, dests, false);
-            c.setText(d.name);
-            c.setId(View.generateViewId());
-            c.setChecked(d.name.equals(rule.dest));
-            dests.addView(c);
-        }
-
+        dest = findViewById(R.id.dest);
         start = findViewById(R.id.start);
         end = findViewById(R.id.end);
-        updateTimes();
+        radiusTabs = findViewById(R.id.radiusTabs);
+        dayRow = findViewById(R.id.dayRow);
+
+        findViewById(R.id.back).setOnClickListener(v -> finish());
+        View del = findViewById(R.id.delete);
+        del.setVisibility(isNew ? View.GONE : View.VISIBLE);
+        del.setOnClickListener(v -> confirmDelete());
+        title.setOnClickListener(v -> rename());
+        findViewById(R.id.placeRow).setOnClickListener(v -> pickPlace.launch(new Intent(this, SearchActivity.class)
+                .putExtra(SearchActivity.MODE, SearchActivity.MODE_START).putExtra(SearchActivity.QUERY, rule.place)));
+        findViewById(R.id.destRow).setOnClickListener(v -> chooseDest());
         start.setOnClickListener(v -> pickTime(true));
         end.setOnClickListener(v -> pickTime(false));
 
-        days = findViewById(R.id.days);
-        for (int i = 0; i < 7; i++) if ((rule.days & (1 << i)) != 0) days.check(DAY_IDS[i]);
-
-        findViewById(R.id.save).setOnClickListener(v -> { if (collect()) saveAndClose(); });
+        buildRadiusTabs();
+        buildDays();
+        findViewById(R.id.save).setOnClickListener(v -> { if (valid()) saveAndClose(); });
         findViewById(R.id.test).setOnClickListener(v -> {
-            if (!collect()) return;
+            if (!valid()) return;
             Store.putRule(this, rule);
+            isNew = false;
             Scheduler.schedule(this);
             WatchService.test(this, rule.id);
             toast("15초 뒤 실행합니다. 홈으로 나가거나 화면을 꺼 보세요.");
         });
+        bind();
     }
 
-    // ------------------------------------------------------------------ 장소 검색
-    private void search() {
-        String q = place.getText() == null ? "" : place.getText().toString().trim();
-        if (q.isEmpty()) return;
-        InputMethodManager imm = getSystemService(InputMethodManager.class);
-        if (imm != null) imm.hideSoftInputFromWindow(place.getWindowToken(), 0);
-        progress.setVisibility(View.VISIBLE);
-        results.removeAllViews();
-        new Thread(() -> {
-            List<Launcher.Place> res = Launcher.search(q);
-            runOnUiThread(() -> {
-                progress.setVisibility(View.GONE);
-                if (res.isEmpty()) {
-                    TextView t = new TextView(this);
-                    t.setText("검색 결과가 없습니다.");
-                    t.setPadding(8, 24, 8, 8);
-                    results.addView(t);
-                    return;
-                }
-                for (Launcher.Place p : res) {
-                    View row = row(p, false);
-                    row.setOnClickListener(x -> {
-                        rule.place = p.name;
-                        rule.lat = p.lat;
-                        rule.lng = p.lng;
-                        place.setText(p.name);
-                        showSelected(p);
-                    });
-                    results.addView(row);
-                }
-            });
-        }).start();
-    }
+    // 글자 크기 변경 등으로 화면이 다시 만들어져도 편집 중인 내용 유지
+    private static Store.Rule savedRule;
+    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); savedRule = rule; }
+    @Override protected void onDestroy() { super.onDestroy(); if (isFinishing()) savedRule = null; }
 
-    private void showSelected(Launcher.Place p) {
-        results.removeAllViews();
-        results.addView(row(p, true));
-    }
-
-    private View row(Launcher.Place p, boolean checked) {
-        View row = getLayoutInflater().inflate(R.layout.item_place, results, false);
-        ((TextView) row.findViewById(R.id.name)).setText(p.name);
-        ((TextView) row.findViewById(R.id.addr)).setText(p.addr);
-        ((RadioButton) row.findViewById(R.id.radio)).setChecked(checked);
-        return row;
-    }
-
-    // ------------------------------------------------------------------ 시간
-    private void updateTimes() {
+    private void bind() {
+        title.setText(rule.name);
+        place.setText(rule.place.isEmpty() ? "출발 장소 검색" : rule.place);
+        place.setTextColor(getColor(rule.place.isEmpty() ? R.color.n_text3 : R.color.n_text));
+        dest.setText(rule.dest.isEmpty() ? "목적지 고르기" : rule.dest);
+        dest.setTextColor(getColor(rule.dest.isEmpty() ? R.color.n_text3 : R.color.n_text));
         start.setText(Store.Rule.hm(rule.start));
         end.setText(Store.Rule.hm(rule.end));
+        for (int i = 0; i < radiusTabs.getChildCount(); i++) {
+            TextView t = (TextView) radiusTabs.getChildAt(i);
+            boolean on = RADII[i] == rule.radius;
+            t.setTextColor(getColor(on ? R.color.n_text : R.color.n_text3));
+            t.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
+            t.setBackgroundResource(on ? R.drawable.n_tab_on : 0);
+        }
+        for (int i = 0; i < 7; i++) {
+            TextView t = dayViews.get(i);
+            boolean on = (rule.days & (1 << i)) != 0;
+            t.setBackgroundResource(on ? R.drawable.n_day_on : R.drawable.n_day_off);
+            t.setTextColor(on ? 0xFFFFFFFF : getColor(R.color.n_text2));
+            t.setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    private void buildRadiusTabs() {
+        if (rule.radius != 150 && rule.radius != 500) rule.radius = 300;
+        for (int r : RADII) {
+            TextView t = new TextView(this);
+            t.setText(r + "m");
+            t.setTextSize(17);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(4), 0, dp(4), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+            lp.setMarginStart(dp(4));
+            lp.setMarginEnd(dp(10));
+            t.setOnClickListener(v -> { rule.radius = r; bind(); });
+            radiusTabs.addView(t, lp);
+        }
+    }
+
+    private void buildDays() {
+        for (int i = 0; i < 7; i++) {
+            int bit = 1 << i;
+            TextView t = new TextView(this);
+            t.setText(Store.Rule.DAY_NAMES[i]);
+            t.setTextSize(15);
+            t.setGravity(Gravity.CENTER);
+            t.setOnClickListener(v -> { rule.days ^= bit; bind(); });
+            // 정사각형 동그라미: 칸 너비에 맞춰 높이도 같게
+            FrameLayout cell = new FrameLayout(this);
+            int size = dp(40);
+            cell.addView(t, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+            dayRow.addView(cell, new LinearLayout.LayoutParams(0, size, 1f));
+            dayViews.add(t);
+        }
+    }
+
+    // ------------------------------------------------------------------ 고르기
+    private void rename() {
+        EditText et = new EditText(this);
+        et.setText(rule.name);
+        et.setSelection(et.getText().length());
+        et.setInputType(InputType.TYPE_CLASS_TEXT);
+        et.setMaxLines(1);
+        et.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setPadding(dp(24), dp(8), dp(24), 0);
+        wrap.addView(et);
+        androidx.appcompat.app.AlertDialog d = new MaterialAlertDialogBuilder(this)
+                .setTitle("이름")
+                .setView(wrap)
+                .setPositiveButton("확인", (x, y) -> {
+                    String n = et.getText().toString().trim();
+                    if (!n.isEmpty()) { rule.name = n; bind(); }
+                })
+                .setNegativeButton("취소", null)
+                .show();
+        et.setOnEditorActionListener((v, a, e) -> {
+            d.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            return true;
+        });
+        et.requestFocus();
+        if (d.getWindow() != null) d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+    }
+
+    private void chooseDest() {
+        List<Store.Dest> ds = Store.dests(this);
+        String[] items = new String[ds.size() + 1];
+        int sel = -1;
+        for (int i = 0; i < ds.size(); i++) {
+            items[i] = ds.get(i).name;
+            if (items[i].equals(rule.dest)) sel = i;
+        }
+        items[ds.size()] = "+ 새 목적지 추가";
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("안내할 목적지")
+                .setSingleChoiceItems(items, sel, (dlg, which) -> {
+                    dlg.dismiss();
+                    if (which == ds.size()) {
+                        addDest.launch(new Intent(this, SearchActivity.class).putExtra(SearchActivity.MODE, SearchActivity.MODE_DEST));
+                    } else {
+                        rule.dest = items[which];
+                        bind();
+                    }
+                })
+                .show();
     }
 
     private void pickTime(boolean isStart) {
@@ -174,32 +226,22 @@ public class RuleActivity extends AppCompatActivity {
                 .setTimeFormat(TimeFormat.CLOCK_24H)
                 .setHour(m / 60)
                 .setMinute(m % 60)
-                .setTitleText(isStart ? "시작 시각" : "끝 시각")
+                .setTitleText(isStart ? "모니터링 시작" : "모니터링 끝")
                 .build();
         p.addOnPositiveButtonClickListener(v -> {
             int nm = p.getHour() * 60 + p.getMinute();
             if (isStart) rule.start = nm; else rule.end = nm;
-            updateTimes();
+            bind();
         });
         p.show(getSupportFragmentManager(), "time");
     }
 
     // ------------------------------------------------------------------ 저장
-    private boolean collect() {
-        String n = name.getText() == null ? "" : name.getText().toString().trim();
-        rule.name = n.isEmpty() ? "자동 출발" : n;
-        if (rule.lat == null || rule.lat.isEmpty()) { toast("출발 장소를 검색해서 골라 주세요"); return false; }
-        int rid = radius.getCheckedButtonId();
-        rule.radius = rid == R.id.r150 ? 150 : rid == R.id.r500 ? 500 : 300;
-        int cid = dests.getCheckedChipId();
-        if (cid == View.NO_ID) { toast("안내할 목적지를 골라 주세요"); return false; }
-        rule.dest = ((Chip) findViewById(cid)).getText().toString();
+    private boolean valid() {
+        if (rule.lat == null || rule.lat.isEmpty()) { toast("출발 장소를 골라 주세요"); return false; }
+        if (rule.dest == null || rule.dest.isEmpty()) { toast("안내할 목적지를 골라 주세요"); return false; }
         if (rule.end <= rule.start) { toast("끝 시각이 시작보다 늦어야 합니다"); return false; }
-        int mask = 0;
-        List<Integer> on = days.getCheckedButtonIds();
-        for (int i = 0; i < 7; i++) if (on.contains(DAY_IDS[i])) mask |= 1 << i;
-        if (mask == 0) { toast("요일을 하나 이상 골라 주세요"); return false; }
-        rule.days = mask;
+        if (rule.days == 0) { toast("요일을 하나 이상 골라 주세요"); return false; }
         return true;
     }
 
@@ -209,7 +251,7 @@ public class RuleActivity extends AppCompatActivity {
         if (!Perms.watchReady(this)) {
             new MaterialAlertDialogBuilder(this)
                     .setTitle("권한이 더 필요해요")
-                    .setMessage("자동 출발은 위치 '항상 허용', 알림, 배터리 '제한 없음'이 있어야 앱을 열지 않아도 동작합니다.")
+                    .setMessage("자동 출발은 위치 ‘항상 허용’, 알림, 배터리 ‘제한 없음’이 있어야 앱을 열지 않아도 동작해요.")
                     .setPositiveButton("설정으로", (x, y) -> {
                         startActivity(new Intent(this, SettingsActivity.class));
                         finish();

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="n_bg">#FFFFFF</color>
+    <color name="n_band">#F2F3F5</color>
+    <color name="n_line">#E6E8EB</color>
+    <color name="n_text">#111111</color>
+    <color name="n_text2">#6F7378</color>
+    <color name="n_text3">#A2A6AB</color>
+    <color name="n_blue">#0A6CFF</color>
+    <color name="n_blue_soft">#EAF2FF</color>
+    <color name="n_green">#03C75A</color>
+    <color name="n_red">#F0443C</color>
+    <color name="n_red_soft">#FFF0EF</color>
+</resources>
