@@ -4,4 +4,5 @@
     <color name="sc_low">#F7F8FA</color>
     <color name="sc_high">#FFFFFF</color>
     <bool name="light_bars">true</bool>
+    <color name="icon_bg">#03C75A</color> <!-- 네이버 초록 -->
 </resources>

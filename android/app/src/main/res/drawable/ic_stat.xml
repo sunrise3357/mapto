@@ -1,6 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 오늘도출근: 도착 반경 위에 선 사람 (100 단위 시안 좌표를 옮겨 그림) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7zM12,11.5c-1.38,0 -2.5,-1.12 -2.5,-2.5s1.12,-2.5 2.5,-2.5 2.5,1.12 2.5,2.5 -1.12,2.5 -2.5,2.5z" />
+  <group android:translateX="-3.0" android:translateY="-3.3" android:scaleX="0.3" android:scaleY="0.3">
+    <path android:pathData="M18,75.60a32,8 0,1 0,64 0a32,8 0,1 0,-64 0" android:strokeColor="#FFFFFF" android:strokeAlpha="1" android:strokeWidth="5" />
+    <group android:translateX="10.00" android:translateY="8.40" android:scaleX="0.8" android:scaleY="0.8">
+        <path android:pathData="M44,60L44,84" android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" />
+        <path android:pathData="M56,60L56,84" android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" />
+        <path android:pathData="M36,40Q36,32 44,32H56Q64,32 64,40V62H36Z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M34,40L32,60" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" />
+        <path android:pathData="M66,40L68,60" android:strokeColor="#FFFFFF" android:strokeWidth="8" android:strokeLineCap="round" />
+        <path android:pathData="M40,20a10,10 0,1 0,20 0a10,10 0,1 0,-20 0" android:fillColor="#FFFFFF" />
+    </group>
+  </group>
 </vector>

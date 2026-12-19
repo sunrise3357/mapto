@@ -73,7 +73,7 @@ public class WatchService extends Service implements LocationListener {
         c.startForegroundService(new Intent(c, WatchService.class).setAction(ACT_TEST).putExtra("rule", ruleId));
     }
 
-    /** 네이버지도 안내가 시작됨: 오늘 감시를 끝내고 출퇴근도우미 알림을 모두 지운다. */
+    /** 네이버지도 안내가 시작됨: 오늘 감시를 끝내고 오늘도출근 알림을 모두 지운다. */
     static void guidanceStarted(Context c, String why) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.cancel(NID_FIRE);
@@ -352,9 +352,9 @@ public class WatchService extends Service implements LocationListener {
                 if (sb.length() > 0) sb.append("\n");
                 sb.append(r.place).append(" → ").append(r.dest).append(" · ").append(Store.Rule.hm(r.end)).append("까지");
             }
-            if (testing) title = "출퇴근도우미 시험 중 (15초 뒤 실행)";
+            if (testing) title = "오늘도출근 시험 중 (15초 뒤 실행)";
             else title = (act.size() == 1 ? act.get(0).name + " " : "") + "위치 모니터링 중";
-            body = sb.length() > 0 ? sb.toString() : "출퇴근도우미";
+            body = sb.length() > 0 ? sb.toString() : "오늘도출근";
             content = PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class),
                     PendingIntent.FLAG_IMMUTABLE);
         }
