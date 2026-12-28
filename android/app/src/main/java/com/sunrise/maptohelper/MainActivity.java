@@ -300,17 +300,14 @@ public class MainActivity extends BaseActivity {
             });
             ((TextView) v.findViewById(R.id.time)).setText(Store.Rule.hm(r.start) + " - " + Store.Rule.hm(r.end));
 
-            // 요일: 켜진 날 파랑 굵게, 나머지 회색 + 반경
+            // 시간 오른쪽 한 줄: 평일 · 반경 100m (요일은 줄임말로)
             SpannableStringBuilder sb = new SpannableStringBuilder();
-            for (int i = 0; i < 7; i++) {
-                int s = sb.length();
-                sb.append(Store.Rule.DAY_NAMES[i]).append(i < 6 ? " " : "");
-                boolean on = (r.days & (1 << i)) != 0;
-                sb.setSpan(new ForegroundColorSpan(on ? blue : gray), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                if (on) sb.setSpan(new StyleSpan(Typeface.BOLD), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
+            String dt = r.days == 0 ? "요일 없음" : r.daysText().replace(" (월~금)", "");
+            sb.append(dt);
+            sb.setSpan(new ForegroundColorSpan(r.days == 0 ? gray : blue), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new StyleSpan(Typeface.BOLD), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             int s = sb.length();
-            sb.append("  |  반경 ").append(r.radius >= 1000 ? "1km" : r.radius + "m");
+            sb.append(" · 반경 ").append(r.radius >= 1000 ? "1km" : r.radius + "m");
             sb.setSpan(new ForegroundColorSpan(text2), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             ((TextView) v.findViewById(R.id.days)).setText(sb);
 

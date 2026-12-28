@@ -89,6 +89,13 @@ final class Store {
     static boolean autoStart(Context c) { return p(c).getBoolean("autoStart", true); }
     static void setAutoStart(Context c, boolean v) { p(c).edit().putBoolean("autoStart", v).apply(); }
 
+    static boolean bubble(Context c) { return p(c).getBoolean("bubble", true); }
+    static void setBubble(Context c, boolean v) { p(c).edit().putBoolean("bubble", v).apply(); }
+    /** 버블 위치: x는 0(왼쪽)/1(오른쪽), y는 화면 높이 비율 */
+    static int bubbleSide(Context c) { return p(c).getInt("bubbleSide", 1); }
+    static float bubbleY(Context c) { return p(c).getFloat("bubbleY", 0.35f); }
+    static void setBubblePos(Context c, int side, float y) { p(c).edit().putInt("bubbleSide", side).putFloat("bubbleY", y).apply(); }
+
     static boolean screenLog(Context c) { return p(c).getBoolean("screenLog", false); }
     static void setScreenLog(Context c, boolean v) { p(c).edit().putBoolean("screenLog", v).apply(); }
 

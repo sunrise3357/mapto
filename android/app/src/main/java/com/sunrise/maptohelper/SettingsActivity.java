@@ -25,7 +25,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
 /** 한 번 해 두면 되는 설정: 화면, 접근성, 자동 출발(간격·권한), 고급. */
 public class SettingsActivity extends BaseActivity {
 
-    private LinearLayout list;
+    private LinearLayout list, cur; // cur = 지금 채우는 카드
 
     @Override
     protected void onCreate(Bundle b) {
@@ -75,6 +75,16 @@ public class SettingsActivity extends BaseActivity {
             }
         });
 
+        section("남은 역 버블");
+        toggle("네이버지도 안내 중 남은 역 수 띄우기", "호선 색 원에 숫자로. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
+                Store.bubble(this), on -> { Store.setBubble(this, on); NotiWatch.refresh(); });
+        boolean ov = Perms.overlay(this);
+        row("다른 앱 위에 표시", null, ov ? "허용됨 ›" : "필요 ›", ov, v ->
+                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
+        boolean na = Perms.notiAccess(this);
+        row("알림 접근", na ? null : "네이버지도 알림에서 남은 역 수를 읽어요. 막히면 ‘제한된 설정 허용’ 먼저",
+                na ? "허용됨 ›" : "필요 ›", na, v -> openNotiAccess());
+
         section("고급");
         row("누를 버튼 글자", Store.steps(this).replace("|", " | ").replace("\n", "  ▸  "), "›", true, v -> editSteps());
         toggle("화면 글자 기록", "안 눌릴 때 켜고 한 번 출발 → 기록을 복사해 보내기", Store.screenLog(this), on -> Store.setScreenLog(this, on));
@@ -84,8 +94,21 @@ public class SettingsActivity extends BaseActivity {
         try { ver.setText("오늘도출근 " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName); } catch (Exception ignored) {}
         ver.setTextSize(12);
         ver.setTextColor(getColor(R.color.n_text3));
-        ver.setPadding(dp(16), dp(16), dp(16), 0);
+        ver.setPadding(dp(28), dp(16), dp(28), 0);
         list.addView(ver);
+    }
+
+    private void openNotiAccess() {
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 30) {
+            i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                            new android.content.ComponentName(this, NotiWatch.class).flattenToString());
+        } else {
+            i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        }
+        try { startActivity(i); }
+        catch (Exception e) { startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
     }
 
     // ------------------------------------------------------------------ 글자 크기
@@ -269,20 +292,39 @@ public class SettingsActivity extends BaseActivity {
     }
 
     // ------------------------------------------------------------------ 행 만들기
+    /** 구역마다 둥근 카드 하나: 제목이 카드 안 맨 위에 들어간다. */
     private void section(String title) {
+        cur = new LinearLayout(this);
+        cur.setOrientation(LinearLayout.VERTICAL);
+        cur.setBackgroundResource(R.drawable.n_card);
+        cur.setClipToOutline(true);
+        cur.setPadding(0, 0, 0, dp(4));
         TextView t = new TextView(this);
         t.setText(title);
         t.setTextSize(14);
+        t.setTypeface(null, Typeface.BOLD);
         t.setTextColor(getColor(R.color.n_text2));
-        t.setBackgroundColor(getColor(R.color.n_bg));
-        t.setPadding(dp(16), dp(14), dp(16), dp(2));
+        t.setPadding(dp(16), dp(14), dp(16), dp(4));
+        cur.addView(t);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        if (list.getChildCount() > 0) lp.topMargin = dp(6);
-        list.addView(t, lp);
+        lp.setMargins(dp(12), dp(list.getChildCount() > 0 ? 10 : 4), dp(12), 0);
+        list.addView(cur, lp);
+    }
+
+    /** 카드 안 두 번째 행부터 위에 얇은 줄 */
+    private void addRow(View r) {
+        if (cur.getChildCount() > 1) {
+            View line = new View(this);
+            line.setBackgroundColor(getColor(R.color.n_line));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+            lp.setMargins(dp(16), 0, dp(16), 0);
+            cur.addView(line, lp);
+        }
+        cur.addView(r);
     }
 
     private void row(String title, String sub, String value, boolean ok, View.OnClickListener click) {
-        View r = getLayoutInflater().inflate(R.layout.item_setting, list, false);
+        View r = getLayoutInflater().inflate(R.layout.item_setting, cur, false);
         ((TextView) r.findViewById(R.id.title)).setText(title);
         if (sub != null) {
             TextView s = r.findViewById(R.id.sub);
@@ -294,13 +336,13 @@ public class SettingsActivity extends BaseActivity {
         if (!ok) val.setTextColor(getColor(R.color.n_red));
         else if ("›".equals(value)) val.setTextColor(getColor(R.color.n_text3));
         r.findViewById(R.id.body).setOnClickListener(click);
-        list.addView(r);
+        addRow(r);
     }
 
     interface OnToggle { void set(boolean on); }
 
     private void toggle(String title, String sub, boolean checked, OnToggle t) {
-        View r = getLayoutInflater().inflate(R.layout.item_setting, list, false);
+        View r = getLayoutInflater().inflate(R.layout.item_setting, cur, false);
         ((TextView) r.findViewById(R.id.title)).setText(title);
         if (sub != null) {
             TextView s = r.findViewById(R.id.sub);
@@ -312,7 +354,7 @@ public class SettingsActivity extends BaseActivity {
         sw.setVisibility(View.VISIBLE);
         sw.setChecked(checked);
         r.findViewById(R.id.body).setOnClickListener(v -> { sw.setChecked(!sw.isChecked()); t.set(sw.isChecked()); });
-        list.addView(r);
+        addRow(r);
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

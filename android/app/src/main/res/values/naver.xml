@@ -11,4 +11,5 @@
     <color name="n_green">#03C75A</color>
     <color name="n_red">#F0443C</color>
     <color name="n_red_soft">#FFF0EF</color>
+    <color name="n_card">#FFFFFF</color>
 </resources>

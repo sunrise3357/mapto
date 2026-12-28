@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <queries>
         <package android:name="com.nhn.android.nmap" />
@@ -80,6 +82,17 @@
             android:name=".WatchService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- 네이버지도 길안내 알림 읽기 → 남은 역 수 버블 -->
+        <service
+            android:name=".NotiWatch"
+            android:exported="true"
+            android:label="@string/bubble_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".Scheduler"

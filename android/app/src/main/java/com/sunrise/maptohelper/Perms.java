@@ -41,6 +41,18 @@ final class Perms {
         return false;
     }
 
+    static boolean overlay(Context c) { return Settings.canDrawOverlays(c); }
+
+    static boolean notiAccess(Context c) {
+        String on = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+        if (on == null) return false;
+        ComponentName me = new ComponentName(c, NotiWatch.class);
+        for (String s : on.split(":")) {
+            if (me.equals(ComponentName.unflattenFromString(s))) return true;
+        }
+        return false;
+    }
+
     /** 자동 출발에 필요한 권한이 모두 있는지 */
     static boolean watchReady(Context c) { return bgLocation(c) && notif(c) && battery(c); }
 }
