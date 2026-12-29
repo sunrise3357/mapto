@@ -320,10 +320,10 @@ public class SettingsActivity extends BaseActivity {
         t.setTextSize(14);
         t.setTypeface(null, Typeface.BOLD);
         t.setTextColor(getColor(R.color.n_text2));
-        t.setPadding(dp(20), dp(14), dp(20), dp(4));
+        t.setPadding(dp(24), dp(14), dp(24), dp(4));
         cur.addView(t);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(16), dp(list.getChildCount() > 0 ? 10 : 4), dp(16), 0);
+        lp.setMargins(dp(20), dp(list.getChildCount() > 0 ? 10 : 4), dp(20), 0);
         list.addView(cur, lp);
     }
 
@@ -333,7 +333,7 @@ public class SettingsActivity extends BaseActivity {
             View line = new View(this);
             line.setBackgroundColor(getColor(R.color.n_line));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-            lp.setMargins(dp(20), 0, dp(20), 0);
+            lp.setMargins(dp(24), 0, dp(24), 0);
             cur.addView(line, lp);
         }
         cur.addView(r);

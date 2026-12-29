@@ -21,7 +21,7 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginTop="4dp"
                 android:layout_marginEnd="20dp" android:background="@drawable/n_box" android:orientation="vertical">
                 <LinearLayout android:id="@+id/placeRow" android:layout_width="match_parent" android:layout_height="50dp" android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="14dp">
+                    android:gravity="center_vertical" android:paddingStart="22dp" android:paddingEnd="16dp">
                     <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/n_dot_green" />
                     <TextView android:id="@+id/place" style="@style/N.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:layout_marginStart="10dp" android:ellipsize="end" android:maxLines="1" android:textSize="17sp" />
@@ -29,9 +29,9 @@
                     <TextView android:id="@+id/placeMap" style="@style/N.BtnOutline" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp"
                         android:text="지도" android:textSize="14sp" android:visibility="gone" />
                 </LinearLayout>
-                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="40dp" android:background="@color/n_line" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="44dp" android:background="@color/n_line" />
                 <LinearLayout android:id="@+id/destRow" android:layout_width="match_parent" android:layout_height="50dp" android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="14dp">
+                    android:gravity="center_vertical" android:paddingStart="22dp" android:paddingEnd="16dp">
                     <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/n_dot_red" />
                     <TextView android:id="@+id/dest" style="@style/N.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:layout_marginStart="10dp" android:ellipsize="end" android:maxLines="1" android:textSize="17sp" />
