@@ -33,6 +33,7 @@ public class NotiWatch extends NotificationListenerService {
     private int color;        // 마지막으로 읽은 호선 색 (0 = 모름)
     private String logged = "";
     private String colorFrom = "";  // 색을 어디서 읽었는지 (기록용)
+    private String colorAll = "";   // 세 곳에서 읽은 색 전부 (기록용)
     private boolean dumped;         // 색을 못 읽었을 때 알림 내용을 한 번만 기록
 
     @Override
@@ -102,7 +103,7 @@ public class NotiWatch extends NotificationListenerService {
             if (left == 1 && last != 1) buzz();
             if (left != last || !text.equals(logged)) {
                 logged = text;
-                Store.log(this, "버블: " + left + "개 역 (색 " + (color == 0 ? "모름" : String.format("#%06X", color & 0xFFFFFF) + ", " + colorFrom) + ")");
+                Store.log(this, "버블: " + left + "개 역 (색 " + (color == 0 ? "모름" : String.format("#%06X", color & 0xFFFFFF) + ", " + colorFrom) + ") — " + colorAll);
             }
             last = left;
             bubble.show(left, color);
@@ -150,6 +151,8 @@ public class NotiWatch extends NotificationListenerService {
      */
     private int lineColor(Notification n) {
         Bundle e = n.extras;
+        colorAll = "구간 " + hex(segmentColor(e)) + " · 아이콘 " + hex(iconColor(n)) + " · 알림색 " + hex(n.color)
+                + " · " + segmentDump(e);
         int c = segmentColor(e);
         if (c != 0) { colorFrom = "구간"; return c; }
         c = iconColor(n);
@@ -165,6 +168,26 @@ public class NotiWatch extends NotificationListenerService {
             Store.log(this, b.toString());
         }
         return 0;
+    }
+
+    private static String hex(int c) { return c == 0 ? "없음" : String.format("#%06X", c & 0xFFFFFF); }
+
+    /** 진행 막대 정보: 현재 위치와 구간별 길이·색 */
+    @SuppressWarnings("deprecation")
+    private static String segmentDump(Bundle e) {
+        if (e == null) return "알림 내용 없음";
+        Object o = e.get("android.progressSegments");
+        StringBuilder b = new StringBuilder("진행 ").append(e.getInt("android.progress", -1)).append('/').append(e.getInt("android.progressMax", -1));
+        if (!(o instanceof java.util.List)) return b.append(" 구간 없음").toString();
+        b.append(" 구간");
+        for (Object x : (java.util.List<?>) o) {
+            if (!(x instanceof Bundle)) continue;
+            Bundle seg = (Bundle) x;
+            b.append(" [").append(seg.getInt("length", 0));
+            for (String k : seg.keySet()) if (k.toLowerCase().contains("color")) b.append(' ').append(hex(seg.getInt(k, 0)));
+            b.append(']');
+        }
+        return b.toString();
     }
 
     private static boolean vivid(int c) {
