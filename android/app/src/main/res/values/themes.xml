@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- 네이버지도 느낌: 흰 바탕, 진한 글씨, 파란 포인트 -->
+    <!-- 네이버지도 느낌: 흰 바탕, 진한 글씨, 초록 포인트 (면은 네이버 초록, 작은 글자는 조금 진한 초록) -->
     <style name="Theme.Helper" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/n_blue</item>
+        <item name="colorPrimary">@color/n_green</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">@color/n_blue_soft</item>
-        <item name="colorOnPrimaryContainer">@color/n_blue</item>
-        <item name="colorSecondaryContainer">@color/n_blue_soft</item>
-        <item name="colorOnSecondaryContainer">@color/n_blue</item>
+        <item name="colorPrimaryContainer">@color/n_acc_soft</item>
+        <item name="colorOnPrimaryContainer">@color/n_acc</item>
+        <item name="colorSecondaryContainer">@color/n_acc_soft</item>
+        <item name="colorOnSecondaryContainer">@color/n_acc</item>
         <item name="colorError">@color/n_red</item>
         <item name="android:colorBackground">@color/n_bg</item>
         <item name="colorSurface">@color/n_bg</item>
@@ -35,12 +35,12 @@
     <style name="N.Body"><item name="android:textSize">16sp</item></style>
     <style name="N.Sub"><item name="android:textSize">13sp</item><item name="android:textColor">@color/n_text2</item></style>
     <style name="N.Hint"><item name="android:textSize">13sp</item><item name="android:textColor">@color/n_text3</item></style>
-    <style name="N.Label"><item name="android:textSize">15sp</item><item name="android:textStyle">bold</item><item name="android:textColor">@color/n_blue</item></style>
-    <style name="N.Link"><item name="android:textSize">15sp</item><item name="android:textStyle">bold</item><item name="android:textColor">@color/n_blue</item>
+    <style name="N.Label"><item name="android:textSize">15sp</item><item name="android:textStyle">bold</item><item name="android:textColor">@color/n_acc</item></style>
+    <style name="N.Link"><item name="android:textSize">15sp</item><item name="android:textStyle">bold</item><item name="android:textColor">@color/n_acc</item>
         <item name="android:paddingStart">8dp</item><item name="android:paddingEnd">8dp</item><item name="android:paddingTop">8dp</item><item name="android:paddingBottom">8dp</item>
         <item name="android:background">?attr/selectableItemBackgroundBorderless</item></style>
-    <style name="N.Big"><item name="android:textSize">23sp</item><item name="android:textStyle">bold</item></style>
-    <style name="N.Huge"><item name="android:textSize">38sp</item><item name="android:textStyle">bold</item><item name="android:includeFontPadding">false</item></style>
+    <style name="N.Big"><item name="android:textSize">23sp</item><item name="android:fontFamily">sans-serif-medium</item></style>
+    <style name="N.Huge"><item name="android:textSize">38sp</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:includeFontPadding">false</item></style>
     <style name="N.FieldLabel"><item name="android:textSize">14sp</item><item name="android:textColor">@color/n_text2</item></style>
 
     <!-- 간격 입력칸 -->
@@ -49,7 +49,7 @@
         <item name="android:background">@drawable/n_box</item>
         <item name="android:gravity">center</item>
         <item name="android:maxLines">1</item>
-        <item name="android:textColor">@color/n_blue</item>
+        <item name="android:textColor">@color/n_acc</item>
         <item name="android:textSize">16sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:imeOptions">actionNext</item>
@@ -61,7 +61,7 @@
     <style name="N.BtnOutline">
         <item name="android:background">@drawable/n_btn_outline</item>
         <item name="android:gravity">center</item>
-        <item name="android:textColor">@color/n_blue</item>
+        <item name="android:textColor">@color/n_acc</item>
         <item name="android:textSize">15sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:paddingStart">14dp</item>

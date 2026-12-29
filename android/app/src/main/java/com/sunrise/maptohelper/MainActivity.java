@@ -274,7 +274,7 @@ public class MainActivity extends BaseActivity {
             return;
         }
         String today = Store.today();
-        int blue = getColor(R.color.n_blue), gray = getColor(R.color.n_text3), text2 = getColor(R.color.n_text2);
+        int blue = getColor(R.color.n_acc), gray = getColor(R.color.n_text3), text2 = getColor(R.color.n_text2);
         LayoutInflater inf = getLayoutInflater();
         boolean first = true;
         for (Store.Rule r : rules) {

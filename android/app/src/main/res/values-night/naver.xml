@@ -6,8 +6,8 @@
     <color name="n_text">#F1F2F4</color>
     <color name="n_text2">#A3A7AD</color>
     <color name="n_text3">#6E7279</color>
-    <color name="n_blue">#4C95FF</color>
-    <color name="n_blue_soft">#1B2A42</color>
+    <color name="n_acc">#2FD27A</color> <!-- 글자용 초록 (흰 바탕에서 읽히게 조금 진하게) -->
+    <color name="n_acc_soft">#12301F</color>
     <color name="n_green">#2FD27A</color>
     <color name="n_red">#FF5A52</color>
     <color name="n_red_soft">#3A1F1E</color>

@@ -46,7 +46,7 @@
                 <TextView android:id="@+id/radiusMinus" style="@style/N.BtnOutline" android:layout_width="36dp" android:layout_height="32dp" android:text="−" android:textSize="18sp"
                     android:paddingStart="0dp" android:paddingEnd="0dp" android:contentDescription="50m 줄이기" />
                 <TextView android:id="@+id/radiusVal" style="@style/N.Body" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="64dp" android:gravity="center"
-                    android:textColor="@color/n_blue" android:textSize="18sp" android:textStyle="bold" />
+                    android:textColor="@color/n_acc" android:textSize="18sp" android:textStyle="bold" />
                 <TextView android:id="@+id/radiusPlus" style="@style/N.BtnOutline" android:layout_width="36dp" android:layout_height="32dp" android:text="+" android:textSize="18sp"
                     android:paddingStart="0dp" android:paddingEnd="0dp" android:contentDescription="50m 늘리기" />
             </LinearLayout>
@@ -69,10 +69,10 @@
             <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="16dp" android:text="시간" />
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/start" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+                    android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_acc" android:textSize="32sp" />
                 <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:text="-" android:textSize="26sp" />
                 <TextView android:id="@+id/end" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_blue" android:textSize="32sp" />
+                    android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_acc" android:textSize="32sp" />
             </LinearLayout>
 
             <!-- 누른 시각 바로 아래에 펼쳐지는 휠 (24시간, 5분 단위) -->

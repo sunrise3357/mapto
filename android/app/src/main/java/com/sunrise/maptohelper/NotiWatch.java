@@ -32,6 +32,8 @@ public class NotiWatch extends NotificationListenerService {
     private int last = -1;    // 마지막으로 보여 준 남은 역 수
     private int color;        // 마지막으로 읽은 호선 색 (0 = 모름)
     private String logged = "";
+    private String colorFrom = "";  // 색을 어디서 읽었는지 (기록용)
+    private boolean dumped;         // 색을 못 읽었을 때 알림 내용을 한 번만 기록
 
     @Override
     public void onListenerConnected() {
@@ -55,6 +57,12 @@ public class NotiWatch extends NotificationListenerService {
         super.onDestroy();
     }
 
+    /** 설정에서 버블 크기를 바꿀 때 */
+    static void resize() {
+        NotiWatch w = instance;
+        if (w != null && w.bubble != null) w.bubble.resize();
+    }
+
     /** 설정에서 버블을 켜고 끌 때 */
     static void refresh() {
         NotiWatch w = instance;
@@ -70,6 +78,7 @@ public class NotiWatch extends NotificationListenerService {
     }
 
     private void reset() {
+        dumped = false;
         key = null;
         last = -1;
         color = 0;
@@ -82,25 +91,37 @@ public class NotiWatch extends NotificationListenerService {
         if (!enabled()) { reset(); return; }
         Notification n = sbn.getNotification();
         String text = textOf(n);
-        if (!text.contains("하차")) return; // 길안내 알림이 아님
+        boolean nav = sbn.getKey().equals(key) || text.contains("하차") || hasEndAction(n);
+        if (!nav) return; // 길안내 알림이 아님
+        key = sbn.getKey();
         Matcher m = LEFT.matcher(text);
         if (m.find()) {
             int left = Integer.parseInt(m.group(1));
-            int c = iconColor(n);
+            int c = lineColor(n);
             if (c != 0) color = c;
-            key = sbn.getKey();
             if (left == 1 && last != 1) buzz();
             if (left != last || !text.equals(logged)) {
                 logged = text;
-                Store.log(this, "버블: " + left + "개 역 (색 " + (color == 0 ? "모름" : String.format("#%06X", color & 0xFFFFFF)) + ")");
+                Store.log(this, "버블: " + left + "개 역 (색 " + (color == 0 ? "모름" : String.format("#%06X", color & 0xFFFFFF) + ", " + colorFrom) + ")");
             }
             last = left;
             bubble.show(left, color);
-        } else if (sbn.getKey().equals(key)) {
-            // 숫자가 사라졌다: 1개 남았다가 없어졌으면 하차, 아니면 (도보·환승 등) 잠시 숨김
-            if (last == 1 || last == 0) { bubble.done(color); last = -1; }
-            else bubble.pause();
+        } else {
+            // 숫자가 없는 구간: 1개 남았다가 없어졌으면 하차(✓ 후 도보), 아니면 도보·환승
+            if (!text.equals(logged)) { logged = text; Store.log(this, "버블: 도보 구간"); }
+            if (last == 1) bubble.done(color);
+            else if (last != -2) bubble.walk();
+            last = -2;
         }
+    }
+
+    /** 네이버지도 길안내 알림에는 '안내종료' 버튼이 있다 */
+    private static boolean hasEndAction(Notification n) {
+        if (n.actions == null) return false;
+        for (Notification.Action a : n.actions) {
+            if (a.title != null && a.title.toString().replace(" ", "").contains("안내종료")) return true;
+        }
+        return false;
     }
 
     @Override
@@ -119,6 +140,64 @@ public class NotiWatch extends NotificationListenerService {
         CharSequence[] lines = e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
         if (lines != null) for (CharSequence l : lines) b.append(l).append('\n');
         return b.toString();
+    }
+
+    /**
+     * 호선 색 찾기. 순서대로:
+     * 1) 진행 막대 구간 색 (안드로이드 16 진행 알림: 지금 타는 구간의 색)
+     * 2) 큰 아이콘(기차 아이콘)에서 가장 많이 쓰인 선명한 색
+     * 3) 알림 강조색 (네이버 초록이면 무시)
+     */
+    private int lineColor(Notification n) {
+        Bundle e = n.extras;
+        int c = segmentColor(e);
+        if (c != 0) { colorFrom = "구간"; return c; }
+        c = iconColor(n);
+        if (c != 0) { colorFrom = "아이콘"; return c; }
+        c = n.color;
+        if (c != 0 && c != Notification.COLOR_DEFAULT && vivid(c) && !nearNaverGreen(c)) { colorFrom = "알림색"; return c; }
+        if (!dumped && e != null) { // 다음에 고칠 수 있게 무엇이 들어 있었는지 남긴다
+            dumped = true;
+            StringBuilder b = new StringBuilder("버블: 색 못 읽음. 알림 키 =");
+            for (String k : e.keySet()) b.append(' ').append(k);
+            b.append(" / 큰 아이콘 ").append(n.getLargeIcon() == null ? "없음" : "있음");
+            b.append(" / 강조색 ").append(String.format("#%06X", n.color & 0xFFFFFF));
+            Store.log(this, b.toString());
+        }
+        return 0;
+    }
+
+    private static boolean vivid(int c) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(c, hsv);
+        return hsv[1] >= 0.3f && hsv[2] >= 0.25f;
+    }
+
+    private static boolean nearNaverGreen(int c) {
+        return Math.abs(Color.red(c) - 0x03) + Math.abs(Color.green(c) - 0xC7) + Math.abs(Color.blue(c) - 0x5A) < 60;
+    }
+
+    /** 진행 막대 구간 목록에서 지금 위치가 속한 구간의 색 */
+    @SuppressWarnings("deprecation")
+    private static int segmentColor(Bundle e) {
+        if (e == null) return 0;
+        Object o = e.get("android.progressSegments");
+        if (!(o instanceof java.util.List)) return 0;
+        java.util.List<?> list = (java.util.List<?>) o;
+        int progress = e.getInt("android.progress", -1);
+        int at = 0, firstVivid = 0;
+        for (Object x : list) {
+            if (!(x instanceof Bundle)) continue;
+            Bundle seg = (Bundle) x;
+            int len = seg.getInt("length", 0);
+            int col = seg.getInt("colorInt", 0);
+            if (col == 0) for (String k : seg.keySet()) if (k.toLowerCase().contains("color")) col = seg.getInt(k, 0);
+            boolean ok = col != 0 && vivid(col);
+            if (ok && firstVivid == 0) firstVivid = col;
+            if (progress >= 0 && progress >= at && progress < at + len && ok) return col;
+            at += len;
+        }
+        return firstVivid;
     }
 
     /** 알림의 큰 아이콘(호선 기차 아이콘)에서 가장 많이 쓰인 선명한 색. 못 찾으면 0. */

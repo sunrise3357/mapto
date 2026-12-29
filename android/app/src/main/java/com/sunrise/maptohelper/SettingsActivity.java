@@ -76,8 +76,9 @@ public class SettingsActivity extends BaseActivity {
         });
 
         section("남은 역 버블");
-        toggle("네이버지도 안내 중 남은 역 수 띄우기", "호선 색 원에 숫자로. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
+        toggle("네이버지도 안내 중 남은 역 수 띄우기", "길안내 동안 호선 색 원에 숫자로, 도보 구간은 걷는 사람. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
                 Store.bubble(this), on -> { Store.setBubble(this, on); NotiWatch.refresh(); });
+        row("버블 크기", null, Store.BUBBLE_NAMES[Store.bubbleSize(this)] + " ›", true, v -> bubbleSizeDialog());
         boolean ov = Perms.overlay(this);
         row("다른 앱 위에 표시", null, ov ? "허용됨 ›" : "필요 ›", ov, v ->
                 startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))));
@@ -96,6 +97,21 @@ public class SettingsActivity extends BaseActivity {
         ver.setTextColor(getColor(R.color.n_text3));
         ver.setPadding(dp(28), dp(16), dp(28), 0);
         list.addView(ver);
+    }
+
+    private void bubbleSizeDialog() {
+        String[] items = new String[Store.BUBBLE_DP.length];
+        for (int i = 0; i < items.length; i++) items[i] = Store.BUBBLE_NAMES[i] + " (" + Store.BUBBLE_DP[i] + "dp)";
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("버블 크기")
+                .setSingleChoiceItems(items, Store.bubbleSize(this), (d, which) -> {
+                    Store.setBubbleSize(this, which);
+                    NotiWatch.resize();
+                    d.dismiss();
+                    build();
+                })
+                .setNegativeButton("닫기", null)
+                .show();
     }
 
     private void openNotiAccess() {
@@ -127,11 +143,11 @@ public class SettingsActivity extends BaseActivity {
                 LinearLayout col = (LinearLayout) opts.getChildAt(i);
                 TextView big = (TextView) col.getChildAt(0), lab = (TextView) col.getChildAt(1);
                 boolean sel = i == cur[0];
-                int c = getColor(sel ? R.color.n_blue : R.color.n_text);
+                int c = getColor(sel ? R.color.n_acc : R.color.n_text);
                 big.setTextColor(c);
                 big.setTypeface(null, sel ? Typeface.BOLD : Typeface.NORMAL);
                 big.setBackgroundResource(sel ? R.drawable.n_box : 0);
-                lab.setTextColor(getColor(sel ? R.color.n_blue : R.color.n_text2));
+                lab.setTextColor(getColor(sel ? R.color.n_acc : R.color.n_text2));
             }
             // 미리보기는 고른 크기로 (현재 화면 배율을 빼고 다시 곱함)
             float k = Store.FONT_SCALES[cur[0]] / Store.FONT_SCALES[Store.fontLevel(this)];

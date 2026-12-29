@@ -91,6 +91,10 @@ final class Store {
 
     static boolean bubble(Context c) { return p(c).getBoolean("bubble", true); }
     static void setBubble(Context c, boolean v) { p(c).edit().putBoolean("bubble", v).apply(); }
+    static final int[] BUBBLE_DP = {28, 36, 44, 56};
+    static final String[] BUBBLE_NAMES = {"아주 작게", "작게", "보통", "크게"};
+    static int bubbleSize(Context c) { return Math.max(0, Math.min(3, p(c).getInt("bubbleSize", 0))); }
+    static void setBubbleSize(Context c, int v) { p(c).edit().putInt("bubbleSize", v).apply(); }
     /** 버블 위치: x는 0(왼쪽)/1(오른쪽), y는 화면 높이 비율 */
     static int bubbleSide(Context c) { return p(c).getInt("bubbleSide", 1); }
     static float bubbleY(Context c) { return p(c).getFloat("bubbleY", 0.35f); }

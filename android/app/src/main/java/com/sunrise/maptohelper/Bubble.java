@@ -21,7 +21,10 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
-/** 다른 앱 위에 떠 있는 남은 역 수 원. 탭 = 네이버지도, 끌기 = 이동, 아래 ✕로 끌기 = 이번 안내 동안 숨김. */
+/**
+ * 다른 앱 위에 떠 있는 남은 역 수 원. 탭 = 네이버지도, 끌기 = 이동, 아래 ✕로 끌기 = 이번 안내 동안 숨김.
+ * 크기는 설정에서 28/36/44/56dp. 손으로 잡는 창은 최소 48dp.
+ */
 final class Bubble {
     private static final int DARK = 0xFF2B2D31;
 
@@ -42,22 +45,40 @@ final class Bubble {
 
     private int px(float v) { return Math.round(v * dp); }
 
+    static final int NUM = 0, DONE = 1, WALK = 2;
+
     void show(int left, int color) {
         h.removeCallbacksAndMessages(null);
         if (userHidden) return;
         attach();
-        dot.set(left, color, false);
+        if (dot != null) dot.set(left, color, NUM);
     }
 
-    /** 하차: ✓을 보여 주고 3초 뒤 사라짐 */
+    /** 하차: ✓을 3초 보여 주고, 안내가 계속되면 도보 표시 */
     void done(int color) {
-        if (userHidden || dot == null) return;
-        dot.set(0, color, true);
-        h.postDelayed(this::hide, 3000);
+        h.removeCallbacksAndMessages(null);
+        if (userHidden) return;
+        attach();
+        if (dot != null) dot.set(0, color, DONE);
+        h.postDelayed(this::walk, 3000);
     }
 
-    /** 숫자가 잠깐 없는 구간(도보·환승): 숨기되 ✕ 상태는 유지 */
-    void pause() { hide(); }
+    /** 숫자가 없는 구간(도보·환승): 걷는 사람 표시. 안내가 끝날 때까지 계속 */
+    void walk() {
+        h.removeCallbacksAndMessages(null);
+        if (userHidden) return;
+        attach();
+        if (dot != null) dot.set(0, 0, WALK);
+    }
+
+    /** 설정에서 크기를 바꾸면 다시 붙인다 */
+    void resize() {
+        if (dot == null) return;
+        int l = dot.left, c0 = dot.color, st = dot.state;
+        removeDot();
+        attach();
+        if (dot != null) dot.set(l, c0, st);
+    }
 
     /** 안내가 끝남: 숨기고 ✕ 상태도 풀기 */
     void end() {
@@ -68,11 +89,19 @@ final class Bubble {
     void hide() {
         h.removeCallbacksAndMessages(null);
         removeTrash();
+        removeDot();
+    }
+
+    private void removeDot() {
         if (dot != null) {
             try { wm.removeView(dot); } catch (Exception ignored) {}
             dot = null;
         }
     }
+
+    /** 보이는 원 지름(dp)과 손으로 잡는 창 크기(dp) */
+    private float dia() { return Store.BUBBLE_DP[Store.bubbleSize(c)]; }
+    private int box() { return px(Math.max(48, dia() + 8)); }
 
     private int[] screen() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -96,7 +125,7 @@ final class Bubble {
 
     private void attach() {
         if (dot != null) return;
-        int size = px(Dot.BOX);
+        int size = box();
         int[] s = screen();
         lp = params(size, size, true);
         lp.x = Store.bubbleSide(c) == 0 ? px(4) : s[0] - size - px(4);
@@ -126,7 +155,7 @@ final class Bubble {
 
     private boolean overTrash() {
         int[] s = screen();
-        float cx = lp.x + px(Dot.BOX) / 2f, cy = lp.y + px(Dot.BOX) / 2f;
+        float cx = lp.x + box() / 2f, cy = lp.y + box() / 2f;
         float tx = s[0] / 2f, ty = s[1] - px(72) - px(32);
         return Math.hypot(cx - tx, cy - ty) < px(64);
     }
@@ -147,7 +176,7 @@ final class Bubble {
             return;
         }
         int[] s = screen();
-        int size = px(Dot.BOX);
+        int size = box();
         int side = lp.x + size / 2 < s[0] / 2 ? 0 : 1;
         int to = side == 0 ? px(4) : s[0] - size - px(4);
         lp.y = Math.max(px(24), Math.min(lp.y, s[1] - size - px(48)));
@@ -162,14 +191,13 @@ final class Bubble {
     }
 
     // ------------------------------------------------------------------ 그리기
-    /** 남은 역 수 원. 1개면 흰 속 + 호선 색 테두리, 하차면 ✓. */
+    /** 남은 역 수 원. 1개면 흰 속 + 호선 색 테두리, 하차면 ✓, 숫자 없는 구간은 걷는 사람. */
     private final class Dot extends View {
-        static final int BOX = 64, R = 28; // 창 64dp, 원 56dp (그림자 자리)
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), inner = new Paint(Paint.ANTI_ALIAS_FLAG),
                 num = new Paint(Paint.ANTI_ALIAS_FLAG), check = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path tick = new Path();
-        private int left, color;
-        private boolean finished;
+        private final android.graphics.drawable.Drawable walker;
+        int left, color, state;
         private float downX, downY;
         private int startX, startY;
         private boolean dragging;
@@ -178,24 +206,22 @@ final class Bubble {
         Dot(Context ctx) {
             super(ctx);
             setLayerType(LAYER_TYPE_SOFTWARE, null); // 그림자
-            fill.setShadowLayer(px(3), 0, px(1.5f), 0x59000000);
             inner.setColor(Color.WHITE);
             num.setTextAlign(Paint.Align.CENTER);
-            num.setTextSize(px(26));
             num.setTypeface(Typeface.DEFAULT_BOLD);
             check.setStyle(Paint.Style.STROKE);
-            check.setStrokeWidth(px(3.5f));
             check.setStrokeCap(Paint.Cap.ROUND);
             check.setStrokeJoin(Paint.Join.ROUND);
+            walker = ctx.getDrawable(R.drawable.ic_walk).mutate();
             slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
             setContentDescription("남은 역");
         }
 
-        void set(int left, int color, boolean finished) {
+        void set(int left, int color, int state) {
             this.left = left;
             this.color = color;
-            this.finished = finished;
-            setContentDescription(finished ? "하차" : left + "개 역 남음");
+            this.state = state;
+            setContentDescription(state == DONE ? "하차" : state == WALK ? "도보 구간" : left + "개 역 남음");
             invalidate();
         }
 
@@ -209,25 +235,36 @@ final class Bubble {
 
         @Override
         protected void onDraw(Canvas cv) {
-            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = px(R);
-            int base = color == 0 ? DARK : (color | 0xFF000000);
+            float d = dia(), k = d / 56f; // 56dp 기준으로 그린 것을 크기에 맞춰 줄임
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = px(d / 2f);
+            int base = state == WALK || color == 0 ? DARK : (color | 0xFF000000);
             fill.setColor(base);
+            fill.setShadowLayer(px(3 * k + 1), 0, px(1.5f * k), 0x59000000);
             cv.drawCircle(cx, cy, r, fill);
             int ink = light(base) ? 0xFF1E2024 : Color.WHITE;
-            if (finished) {
+            if (state == WALK) {
+                int a = Math.round(r * 1.15f);
+                walker.setTint(ink);
+                walker.setBounds(Math.round(cx - a / 2f), Math.round(cy - a / 2f), Math.round(cx + a / 2f), Math.round(cy + a / 2f));
+                walker.draw(cv);
+                return;
+            }
+            if (state == DONE) {
                 check.setColor(ink);
+                check.setStrokeWidth(px(Math.max(2f, 3.5f * k)));
                 tick.reset();
-                tick.moveTo(cx - px(9), cy);
-                tick.rLineTo(px(6), px(6));
-                tick.rLineTo(px(12), px(-13));
+                tick.moveTo(cx - px(9 * k), cy);
+                tick.rLineTo(px(6 * k), px(6 * k));
+                tick.rLineTo(px(12 * k), px(-13 * k));
                 cv.drawPath(tick, check);
                 return;
             }
             if (left == 1) { // 다음 역 하차: 흰 속
-                cv.drawCircle(cx, cy, r - px(6), inner);
+                cv.drawCircle(cx, cy, r - px(Math.max(3f, 6 * k)), inner);
                 ink = light(base) ? 0xFF1E2024 : base;
             }
             num.setColor(ink);
+            num.setTextSize(px(26 * k));
             String t = left > 99 ? "99" : String.valueOf(left);
             Paint.FontMetrics fm = num.getFontMetrics();
             cv.drawText(t, cx, cy - (fm.ascent + fm.descent) / 2f, num);
