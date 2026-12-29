@@ -98,11 +98,19 @@ public class NotiWatch extends NotificationListenerService {
             last = left;
             bubble.show(left, color);
         } else {
-            // 숫자가 없는 구간: 1개 남았다가 없어졌으면 하차(✓ 후 도보), 아니면 도보·환승
-            if (!text.equals(logged)) { logged = text; Store.log(this, "버블: 도보 구간"); }
-            if (last == 1) bubble.done(color);
-            else if (last != -2) bubble.walk();
-            last = -2;
+            // 숫자가 없음: 알림에 '하차'가 있으면 이번 역 하차(유지), 없으면 도보·환승
+            boolean off = text.contains("하차");
+            if (!text.equals(logged)) {
+                logged = text;
+                Store.log(this, "버블: " + (off ? "하차" : "도보 구간") + " — \"" + (text.length() > 80 ? text.substring(0, 80) : text) + "\"");
+            }
+            if (off) {
+                if (last != 0) { buzz(); bubble.done(color); }
+                last = 0;
+            } else {
+                if (last != -2) bubble.walk();
+                last = -2;
+            }
         }
     }
 

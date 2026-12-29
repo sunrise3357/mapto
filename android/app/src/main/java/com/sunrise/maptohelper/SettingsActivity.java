@@ -76,7 +76,7 @@ public class SettingsActivity extends BaseActivity {
         });
 
         section("남은 역 버블");
-        toggle("네이버지도 안내 중 남은 역 수 띄우기", "길안내 동안 파란 원에 숫자로, 도보 구간은 걷는 사람. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
+        toggle("네이버지도 안내 중 남은 역 수 띄우기", "길안내 동안 파란 원에 남은 역 수, 하차역에서는 '하차', 도보 구간은 걷는 사람. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
                 Store.bubble(this), on -> { Store.setBubble(this, on); NotiWatch.refresh(); });
         row("버블 크기", null, Store.BUBBLE_NAMES[Store.bubbleSize(this)] + " ›", true, v -> bubbleSizeDialog());
         boolean ov = Perms.overlay(this);

@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -59,8 +58,7 @@ final class Bubble {
         h.removeCallbacksAndMessages(null);
         if (userHidden) return;
         attach();
-        if (dot != null) dot.set(0, color, DONE);
-        h.postDelayed(this::walk, 3000);
+        if (dot != null) dot.set(0, color, DONE); // 알림에서 '하차'가 사라질 때까지 유지
     }
 
     /** 숫자가 없는 구간(도보·환승): 걷는 사람 표시. 안내가 끝날 때까지 계속 */
@@ -207,8 +205,7 @@ final class Bubble {
     /** 남은 역 수 원. 1개면 흰 속 + 호선 색 테두리, 하차면 ✓, 숫자 없는 구간은 걷는 사람. */
     private final class Dot extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), inner = new Paint(Paint.ANTI_ALIAS_FLAG),
-                num = new Paint(Paint.ANTI_ALIAS_FLAG), check = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path tick = new Path();
+                num = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.drawable.Drawable walker;
         int left, color, state;
         private float downX, downY;
@@ -222,9 +219,6 @@ final class Bubble {
             inner.setColor(Color.WHITE);
             num.setTextAlign(Paint.Align.CENTER);
             num.setTypeface(Typeface.DEFAULT_BOLD);
-            check.setStyle(Paint.Style.STROKE);
-            check.setStrokeCap(Paint.Cap.ROUND);
-            check.setStrokeJoin(Paint.Join.ROUND);
             walker = ctx.getDrawable(R.drawable.ic_walk).mutate();
             slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
             setContentDescription("남은 역");
@@ -262,14 +256,11 @@ final class Bubble {
                 walker.draw(cv);
                 return;
             }
-            if (state == DONE) {
-                check.setColor(ink);
-                check.setStrokeWidth(px(Math.max(2f, 3.5f * k)));
-                tick.reset();
-                tick.moveTo(cx - px(9 * k), cy);
-                tick.rLineTo(px(6 * k), px(6 * k));
-                tick.rLineTo(px(12 * k), px(-13 * k));
-                cv.drawPath(tick, check);
+            if (state == DONE) { // 이번 역에서 하차
+                num.setColor(ink);
+                num.setTextSize(px(19 * k));
+                Paint.FontMetrics fm = num.getFontMetrics();
+                cv.drawText("하차", cx, cy - (fm.ascent + fm.descent) / 2f, num);
                 return;
             }
             if (left == 1) { // 다음 역 하차: 흰 속
