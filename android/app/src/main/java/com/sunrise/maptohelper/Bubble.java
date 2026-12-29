@@ -191,7 +191,7 @@ final class Bubble {
     }
 
     // ------------------------------------------------------------------ 그리기
-    /** 남은 역 수 원: 흰 속 + 호선 색 테두리. 하차면 ✓, 숫자 없는 구간은 걷는 사람(회색). */
+    /** 남은 역 수 원. 1개면 흰 속 + 호선 색 테두리, 하차면 ✓, 숫자 없는 구간은 걷는 사람. */
     private final class Dot extends View {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), inner = new Paint(Paint.ANTI_ALIAS_FLAG),
                 num = new Paint(Paint.ANTI_ALIAS_FLAG), check = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -241,11 +241,9 @@ final class Bubble {
             fill.setColor(base);
             fill.setShadowLayer(px(3 * k + 1), 0, px(1.5f * k), 0x59000000);
             cv.drawCircle(cx, cy, r, fill);
-            // 항상 흰 속 + 호선 색 테두리. 글자·그림은 호선 색 (밝은 색이면 진한 회색)
-            cv.drawCircle(cx, cy, r - px(Math.max(3f, 6 * k)), inner);
-            int ink = light(base) ? 0xFF1E2024 : base;
+            int ink = light(base) ? 0xFF1E2024 : Color.WHITE;
             if (state == WALK) {
-                int a = Math.round(r * 1.1f);
+                int a = Math.round(r * 1.15f);
                 walker.setTint(ink);
                 walker.setBounds(Math.round(cx - a / 2f), Math.round(cy - a / 2f), Math.round(cx + a / 2f), Math.round(cy + a / 2f));
                 walker.draw(cv);
@@ -261,7 +259,10 @@ final class Bubble {
                 cv.drawPath(tick, check);
                 return;
             }
-            // 1개 남아도 모양은 그대로 (진동으로 알림)
+            if (left == 1) { // 다음 역 하차: 흰 속
+                cv.drawCircle(cx, cy, r - px(Math.max(3f, 6 * k)), inner);
+                ink = light(base) ? 0xFF1E2024 : base;
+            }
             num.setColor(ink);
             num.setTextSize(px(26 * k));
             String t = left > 99 ? "99" : String.valueOf(left);
