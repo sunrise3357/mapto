@@ -18,10 +18,10 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="16dp">
 
             <!-- 네이버 길찾기 상단 박스처럼: 출발 장소 / 목적지 -->
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="4dp"
-                android:layout_marginEnd="16dp" android:background="@drawable/n_box" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginTop="4dp"
+                android:layout_marginEnd="20dp" android:background="@drawable/n_box" android:orientation="vertical">
                 <LinearLayout android:id="@+id/placeRow" android:layout_width="match_parent" android:layout_height="50dp" android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="14dp">
+                    android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="14dp">
                     <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/n_dot_green" />
                     <TextView android:id="@+id/place" style="@style/N.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:layout_marginStart="10dp" android:ellipsize="end" android:maxLines="1" android:textSize="17sp" />
@@ -29,9 +29,9 @@
                     <TextView android:id="@+id/placeMap" style="@style/N.BtnOutline" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp"
                         android:text="지도" android:textSize="14sp" android:visibility="gone" />
                 </LinearLayout>
-                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="38dp" android:background="@color/n_line" />
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginStart="40dp" android:background="@color/n_line" />
                 <LinearLayout android:id="@+id/destRow" android:layout_width="match_parent" android:layout_height="50dp" android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="14dp">
+                    android:gravity="center_vertical" android:paddingStart="18dp" android:paddingEnd="14dp">
                     <View android:layout_width="12dp" android:layout_height="12dp" android:background="@drawable/n_dot_red" />
                     <TextView android:id="@+id/dest" style="@style/N.Body" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                         android:layout_marginStart="10dp" android:ellipsize="end" android:maxLines="1" android:textSize="17sp" />
@@ -41,7 +41,7 @@
 
             <!-- 반경: 100m ~ 1km 슬라이더 (100m 단계) -->
             <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="18dp" android:gravity="center_vertical">
+                android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="18dp" android:gravity="center_vertical">
                 <TextView style="@style/N.FieldLabel" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="도착 반경" />
                 <TextView android:id="@+id/radiusMinus" style="@style/N.BtnOutline" android:layout_width="36dp" android:layout_height="32dp" android:text="−" android:textSize="18sp"
                     android:paddingStart="0dp" android:paddingEnd="0dp" android:contentDescription="50m 줄이기" />
@@ -55,19 +55,19 @@
                 android:valueFrom="100" android:valueTo="1000" android:stepSize="50" android:value="300"
                 app:labelBehavior="gone" app:tickVisible="false" />
             <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginStart="16dp" android:layout_marginEnd="16dp">
+                android:layout_marginStart="20dp" android:layout_marginEnd="20dp">
                 <TextView style="@style/N.Hint" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="100m" android:textSize="12sp" />
                 <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1km" android:textSize="12sp" />
             </LinearLayout>
             <TextView android:id="@+id/radiusWarn" style="@style/N.Hint" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/n_red"
+                android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="@color/n_red"
                 android:text="지하역은 위치 오차가 커서 안 걸릴 수 있어요 (300m 이상 권장)" android:visibility="gone" />
             <View android:layout_width="match_parent" android:layout_height="12dp" />
             <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/n_line" />
 
             <!-- 시간: 크게, 누르면 시계 -->
-            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="16dp" android:text="시간" />
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:gravity="center_vertical">
+            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginTop="16dp" android:text="시간" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:gravity="center_vertical">
                 <TextView android:id="@+id/start" style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textColor="@color/n_acc" android:textSize="32sp" />
                 <TextView style="@style/N.Hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:text="-" android:textSize="26sp" />
@@ -77,7 +77,7 @@
 
             <!-- 누른 시각 바로 아래에 펼쳐지는 휠 (24시간, 5분 단위) -->
             <LinearLayout android:id="@+id/wheelBox" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginStart="16dp" android:layout_marginEnd="16dp" android:layout_marginTop="6dp" android:background="@drawable/n_box"
+                android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:layout_marginTop="6dp" android:background="@drawable/n_box"
                 android:gravity="center" android:visibility="gone">
                 <com.sunrise.maptohelper.Wheel android:id="@+id/wheelH" android:layout_width="wrap_content" android:layout_height="wrap_content" android:contentDescription="시" />
                 <TextView style="@style/N.Huge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_marginEnd="10dp"
@@ -86,13 +86,13 @@
             </LinearLayout>
 
             <!-- 요일: 동그라미 -->
-            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="16dp" android:layout_marginTop="14dp" android:text="요일" />
+            <TextView style="@style/N.FieldLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="20dp" android:layout_marginTop="14dp" android:text="요일" />
             <LinearLayout android:id="@+id/dayRow" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                android:paddingStart="13dp" android:paddingEnd="13dp" />
+                android:paddingStart="17dp" android:paddingEnd="17dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="20dp" android:paddingTop="16dp" android:paddingEnd="20dp" android:paddingBottom="16dp">
         <TextView android:id="@+id/test" style="@style/N.BtnOutline" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:text="시험 실행" android:textSize="16sp" />
         <TextView android:id="@+id/save" style="@style/N.BtnFill" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:layout_marginStart="10dp" android:text="저장" android:textSize="16sp" />
     </LinearLayout>

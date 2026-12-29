@@ -76,7 +76,7 @@ public class SettingsActivity extends BaseActivity {
         });
 
         section("남은 역 버블");
-        toggle("네이버지도 안내 중 남은 역 수 띄우기", "길안내 동안 호선 색 원에 숫자로, 도보 구간은 걷는 사람. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
+        toggle("네이버지도 안내 중 남은 역 수 띄우기", "길안내 동안 파란 원에 숫자로, 도보 구간은 걷는 사람. 탭하면 네이버지도, 아래 ✕로 끌면 숨김",
                 Store.bubble(this), on -> { Store.setBubble(this, on); NotiWatch.refresh(); });
         row("버블 크기", null, Store.BUBBLE_NAMES[Store.bubbleSize(this)] + " ›", true, v -> bubbleSizeDialog());
         boolean ov = Perms.overlay(this);
@@ -320,10 +320,10 @@ public class SettingsActivity extends BaseActivity {
         t.setTextSize(14);
         t.setTypeface(null, Typeface.BOLD);
         t.setTextColor(getColor(R.color.n_text2));
-        t.setPadding(dp(16), dp(14), dp(16), dp(4));
+        t.setPadding(dp(20), dp(14), dp(20), dp(4));
         cur.addView(t);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(12), dp(list.getChildCount() > 0 ? 10 : 4), dp(12), 0);
+        lp.setMargins(dp(16), dp(list.getChildCount() > 0 ? 10 : 4), dp(16), 0);
         list.addView(cur, lp);
     }
 
@@ -333,7 +333,7 @@ public class SettingsActivity extends BaseActivity {
             View line = new View(this);
             line.setBackgroundColor(getColor(R.color.n_line));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-            lp.setMargins(dp(16), 0, dp(16), 0);
+            lp.setMargins(dp(20), 0, dp(20), 0);
             cur.addView(line, lp);
         }
         cur.addView(r);
