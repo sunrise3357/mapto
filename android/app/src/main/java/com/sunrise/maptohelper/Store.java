@@ -98,6 +98,19 @@ final class Store {
     /** 버블 위치: x는 0(왼쪽)/1(오른쪽), y는 화면 높이 비율 */
     static int bubbleSide(Context c) { return p(c).getInt("bubbleSide", 1); }
     static float bubbleY(Context c) { return p(c).getFloat("bubbleY", 0.35f); }
+    // 다시 확인(미루기): until까지 쉬고, until부터 until+30분까지는 감시 시간이 지나도 오늘만 연장
+    static final long SNOOZE_GRACE_MS = 30 * 60_000;
+    static long snoozeUntil(Context c) { return p(c).getLong("snoozeUntil", 0); }
+    static java.util.Set<String> snoozeIds(Context c) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String x : p(c).getString("snoozeIds", "").split(",")) if (!x.isEmpty()) out.add(x);
+        return out;
+    }
+    static void setSnooze(Context c, java.util.Collection<String> ids, long until) {
+        p(c).edit().putLong("snoozeUntil", until).putString("snoozeIds", android.text.TextUtils.join(",", ids)).apply();
+    }
+    static void clearSnooze(Context c) { p(c).edit().remove("snoozeUntil").remove("snoozeIds").apply(); }
+
     static void setBubblePos(Context c, int side, float y) { p(c).edit().putInt("bubbleSide", side).putFloat("bubbleY", y).apply(); }
 
     static boolean screenLog(Context c) { return p(c).getBoolean("screenLog", false); }

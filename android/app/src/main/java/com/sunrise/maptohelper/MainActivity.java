@@ -139,6 +139,15 @@ public class MainActivity extends BaseActivity {
                 setSub((r != null ? Store.Rule.hm(r.end) + "까지 · " : "") + WatchService.liveIntervalSec + "초마다 확인");
             }
             routeOf(r);
+        } else if (Scheduler.snoozeAt(this) > 0) {
+            long at = Scheduler.snoozeAt(this);
+            Store.Rule r = null;
+            java.util.Set<String> ids = Store.snoozeIds(this);
+            for (Store.Rule x : Store.rules(this)) if (ids.contains(x.id)) { r = x; break; }
+            stLabel.setText("잠시 쉬는 중");
+            show(true, new java.text.SimpleDateFormat("HH:mm", Locale.KOREA).format(new java.util.Date(at)), "다시 확인");
+            setSub((r != null ? r.name + " · " : "") + "그때부터 30분 더 확인");
+            routeOf(r);
         } else if (anyRule()) {
             long at = Scheduler.nextStart(this);
             Store.Rule r = Scheduler.nextRule(this);

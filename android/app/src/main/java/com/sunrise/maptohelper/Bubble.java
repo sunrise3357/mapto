@@ -123,13 +123,21 @@ final class Bubble {
         return p;
     }
 
+    /** 상단 가운데 자리: 상태표시줄 바로 아래 */
+    private int topY() {
+        int id = c.getResources().getIdentifier("status_bar_height", "dimen", "android");
+        int sb = id > 0 ? c.getResources().getDimensionPixelSize(id) : px(24);
+        return sb + px(2);
+    }
+
     private void attach() {
         if (dot != null) return;
         int size = box();
         int[] s = screen();
         lp = params(size, size, true);
-        lp.x = Store.bubbleSide(c) == 0 ? px(4) : s[0] - size - px(4);
-        lp.y = Math.round(Store.bubbleY(c) * s[1]);
+        int side = Store.bubbleSide(c);
+        lp.x = side == 0 ? px(4) : side == 2 ? (s[0] - size) / 2 : s[0] - size - px(4);
+        lp.y = side == 2 ? topY() : Math.round(Store.bubbleY(c) * s[1]);
         dot = new Dot(c);
         try { wm.addView(dot, lp); } catch (Exception e) { dot = null; }
     }
@@ -177,14 +185,19 @@ final class Bubble {
         }
         int[] s = screen();
         int size = box();
-        int side = lp.x + size / 2 < s[0] / 2 ? 0 : 1;
-        int to = side == 0 ? px(4) : s[0] - size - px(4);
-        lp.y = Math.max(px(24), Math.min(lp.y, s[1] - size - px(48)));
-        Store.setBubblePos(c, side, lp.y / (float) s[1]);
-        ValueAnimator a = ValueAnimator.ofInt(lp.x, to).setDuration(180);
+        float cx = lp.x + size / 2f, cy = lp.y + size / 2f;
+        // 화면 위쪽 1/4 안의 가운데 근처에서 놓으면 상단 가운데, 아니면 가까운 가장자리
+        int side = (cy < s[1] * 0.25f && Math.abs(cx - s[0] / 2f) < s[0] * 0.2f) ? 2 : cx < s[0] / 2f ? 0 : 1;
+        int toX = side == 0 ? px(4) : side == 2 ? (s[0] - size) / 2 : s[0] - size - px(4);
+        int toY = side == 2 ? topY() : Math.max(px(24), Math.min(lp.y, s[1] - size - px(48)));
+        Store.setBubblePos(c, side, toY / (float) s[1]);
+        int fromX = lp.x, fromY = lp.y;
+        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f).setDuration(180);
         a.addUpdateListener(an -> {
             if (dot == null) return;
-            lp.x = (int) an.getAnimatedValue();
+            float t = (float) an.getAnimatedValue();
+            lp.x = Math.round(fromX + (toX - fromX) * t);
+            lp.y = Math.round(fromY + (toY - fromY) * t);
             try { wm.updateViewLayout(dot, lp); } catch (Exception ignored) {}
         });
         a.start();

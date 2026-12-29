@@ -34,8 +34,8 @@ public class WatchService extends Service implements LocationListener {
     private static WatchService instance;
 
     private static final String CH_WATCH = "watch2", CH_FIRE = "fire";
-    private static final int NID_WATCH = 1, NID_FIRE = 2;
-    private static final String ACT_STOP_TODAY = "stop_today", ACT_TEST = "test";
+    private static final int NID_WATCH = 1, NID_FIRE = 2, NID_SNOOZE = 3;
+    private static final String ACT_STOP_TODAY = "stop_today", ACT_TEST = "test", ACT_SNOOZE = "snooze";
     private static final long FIRE_ARM_MS = 10 * 60_000; // 화면이 잠겨 있어도 풀면 바로 누르도록 10분
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -87,6 +87,7 @@ public class WatchService extends Service implements LocationListener {
             for (Store.Rule r : all) if (ids.contains(r.id)) { r.firedDate = today; r.firedHow = ""; }
             Store.saveRules(s, all);
         }
+        Store.clearSnooze(s);
         s.finish("안내 시작됨 (" + why + ")");
         nm.cancel(NID_FIRE);
     }
@@ -120,7 +121,23 @@ public class WatchService extends Service implements LocationListener {
         }
         running = true;
 
+        cancelSnoozeNote(this);
+
+        if (ACT_SNOOZE.equals(act) && pendingRule == null) {
+            int min = intent.getIntExtra("min", 30);
+            List<String> ids = new java.util.ArrayList<>();
+            for (Store.Rule r : Scheduler.activeNow(this)) ids.add(r.id);
+            if (!ids.isEmpty()) {
+                long until = System.currentTimeMillis() + min * 60_000L;
+                Store.setSnooze(this, ids, until);
+                finish(min + "분 뒤 다시 확인");
+                postSnoozeNote(until);
+                return START_NOT_STICKY;
+            }
+        }
+
         if (ACT_STOP_TODAY.equals(act)) {
+            Store.clearSnooze(this);
             String today = Store.today();
             java.util.Set<String> ids = new java.util.HashSet<>();
             for (Store.Rule r : Scheduler.activeNow(this)) ids.add(r.id);
@@ -263,6 +280,7 @@ public class WatchService extends Service implements LocationListener {
             for (Store.Rule x : all) if (x.id.equals(r.id)) { x.firedDate = Store.today(); x.firedHow = ""; }
             Store.saveRules(this, all);
         }
+        if (!test) Store.clearSnooze(this);
         Store.log(this, (test ? "[시험] " : "") + r.place + " 도착 → " + r.dest + " 길안내 열기");
 
         // 위치는 더 볼 필요 없음. 감시 알림은 '길안내 여는 중'으로 바꾸고 안내가 시작될 때까지 유지.
@@ -364,9 +382,10 @@ public class WatchService extends Service implements LocationListener {
         PendingIntent again = PendingIntent.getBroadcast(this, 6,
                 new Intent(this, Scheduler.class).setAction(Scheduler.ACT_REPOST),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent s30 = snoozeIntent(30), s60 = snoozeIntent(60);
         android.os.Bundle ex = new android.os.Bundle();
         ex.putBoolean("android.requestPromotedOngoing", true); // 안드로이드 16+: 상태표시줄 '실시간 알림'으로 맨 앞에
-        return new Notification.Builder(this, CH_WATCH)
+        Notification.Builder b = new Notification.Builder(this, CH_WATCH)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title)
                 .setContentText(body)
@@ -377,9 +396,47 @@ public class WatchService extends Service implements LocationListener {
                 .setOnlyAlertOnce(true)
                 .setCategory("navigation")
                 .setShowWhen(false)
-                .addExtras(ex)
-                .addAction(new Notification.Action.Builder(null, "오늘은 끄기", stop).build())
+                .addExtras(ex);
+        if (pendingRule == null && !testing) {
+            b.addAction(new Notification.Action.Builder(null, "30분 뒤", s30).build());
+            b.addAction(new Notification.Action.Builder(null, "1시간 뒤", s60).build());
+        }
+        return b.addAction(new Notification.Action.Builder(null, "오늘은 끄기", stop).build()).build();
+    }
+
+    private PendingIntent snoozeIntent(int min) {
+        return PendingIntent.getService(this, 100 + min,
+                new Intent(this, WatchService.class).setAction(ACT_SNOOZE).putExtra("min", min),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** 쉬는 동안 남겨 두는 알림: 'HH:MM에 다시 확인' + 지금 다시 시작 / 오늘은 끄기 */
+    private void postSnoozeNote(long until) {
+        String name = "";
+        java.util.Set<String> ids = Store.snoozeIds(this);
+        for (Store.Rule r : Store.rules(this)) if (ids.contains(r.id)) { name = r.name + " · "; break; }
+        String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.KOREA).format(new java.util.Date(until));
+        PendingIntent resume = PendingIntent.getBroadcast(this, 7,
+                new Intent(this, Scheduler.class).setAction(Scheduler.ACT_RESUME),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent off = PendingIntent.getBroadcast(this, 8,
+                new Intent(this, Scheduler.class).setAction(Scheduler.ACT_OFF),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(this, CH_WATCH)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(name + hm + "에 다시 확인")
+                .setContentText("그때까지 위치 확인을 쉬어요")
+                .setContentIntent(PendingIntent.getActivity(this, 4, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .addAction(new Notification.Action.Builder(null, "지금 다시 시작", resume).build())
+                .addAction(new Notification.Action.Builder(null, "오늘은 끄기", off).build())
                 .build();
+        getSystemService(NotificationManager.class).notify(NID_SNOOZE, n);
+    }
+
+    static void cancelSnoozeNote(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(NID_SNOOZE);
     }
 
     private static String fmtDist(float m) {

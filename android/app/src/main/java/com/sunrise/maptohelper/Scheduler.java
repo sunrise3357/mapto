@@ -19,10 +19,30 @@ import java.util.List;
 public final class Scheduler extends BroadcastReceiver {
 
     static final String ACT_REPOST = "com.sunrise.maptohelper.REPOST";
+    static final String ACT_RESUME = "com.sunrise.maptohelper.RESUME";   // 쉬는 중 → 지금 다시 시작
+    static final String ACT_OFF = "com.sunrise.maptohelper.OFF_TODAY";   // 쉬는 중 → 오늘은 끄기
 
     @Override
     public void onReceive(Context c, Intent i) {
         if (ACT_REPOST.equals(i.getAction())) { WatchService.repost(); return; }
+        if (ACT_RESUME.equals(i.getAction())) {
+            WatchService.cancelSnoozeNote(c);
+            Store.setSnooze(c, Store.snoozeIds(c), System.currentTimeMillis());
+            Store.log(c, "다시 확인: 지금 다시 시작");
+            schedule(c);
+            return;
+        }
+        if (ACT_OFF.equals(i.getAction())) {
+            WatchService.cancelSnoozeNote(c);
+            java.util.Set<String> ids = Store.snoozeIds(c);
+            List<Store.Rule> all = Store.rules(c);
+            for (Store.Rule r : all) if (ids.contains(r.id)) { r.firedDate = Store.today(); r.firedHow = "off"; }
+            Store.saveRules(c, all);
+            Store.clearSnooze(c);
+            Store.log(c, "다시 확인: 오늘은 끄기");
+            setAlarm(c);
+            return;
+        }
         Store.log(c, "알람/시스템 신호: " + i.getAction());
         schedule(c);
     }
@@ -36,10 +56,16 @@ public final class Scheduler extends BroadcastReceiver {
         Calendar cal = Calendar.getInstance();
         int now = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
         String today = Store.today();
+        long nowMs = System.currentTimeMillis(), until = Store.snoozeUntil(c);
+        java.util.Set<String> snoozed = Store.snoozeIds(c);
         List<Store.Rule> out = new ArrayList<>();
         for (Store.Rule r : Store.rules(c)) {
-            if (!r.enabled || today.equals(r.firedDate) || !dayOk(r, cal)) continue;
-            if (now >= r.start && now < r.end) out.add(r);
+            if (!r.enabled || today.equals(r.firedDate)) continue;
+            boolean mine = snoozed.contains(r.id);
+            if (mine && nowMs < until) continue; // 쉬는 중
+            boolean window = dayOk(r, cal) && now >= r.start && now < r.end;
+            boolean grace = mine && nowMs >= until && nowMs < until + Store.SNOOZE_GRACE_MS; // 오늘만 연장
+            if (window || grace) out.add(r);
         }
         return out;
     }
@@ -88,7 +114,19 @@ public final class Scheduler extends BroadcastReceiver {
                 break;
             }
         }
+        long sn = snoozeAt(c);
+        if (sn > 0 && (best < 0 || sn < best)) best = sn;
         return best;
+    }
+
+    /** 쉬는 중인 규칙이 있으면 다시 확인할 시각, 없으면 -1 */
+    static long snoozeAt(Context c) {
+        long until = Store.snoozeUntil(c);
+        if (until <= System.currentTimeMillis()) return -1;
+        java.util.Set<String> ids = Store.snoozeIds(c);
+        String today = Store.today();
+        for (Store.Rule r : Store.rules(c)) if (r.enabled && ids.contains(r.id) && !today.equals(r.firedDate)) return until;
+        return -1;
     }
 
     static void schedule(Context c) {
@@ -114,6 +152,7 @@ public final class Scheduler extends BroadcastReceiver {
     static String nextText(Context c) {
         long at = nextStart(c);
         if (at < 0) return "예정된 모니터링 없음";
+        boolean again = at == snoozeAt(c);
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(at);
         Calendar today = Calendar.getInstance();
@@ -123,7 +162,7 @@ public final class Scheduler extends BroadcastReceiver {
         String d = days[cal.get(Calendar.DAY_OF_WEEK)];
         String when = diff == 0 ? "오늘" : diff == 1 ? "내일(" + d + ")"
                 : (cal.get(Calendar.MONTH) + 1) + "/" + cal.get(Calendar.DAY_OF_MONTH) + "(" + d + ")";
-        return String.format(java.util.Locale.KOREA, "%s %02d:%02d 시작 예정", when,
+        return String.format(java.util.Locale.KOREA, "%s %02d:%02d " + (again ? "다시 확인" : "시작 예정"), when,
                 cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
     }
 }
